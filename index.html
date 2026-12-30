@@ -1,0 +1,1203 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CZ-CAM SM-G532G - CCTV HP & Zero-Loss Event Recorder</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- PeerJS CDN untuk WebRTC (Kamera HP -> Viewer HP) -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <!-- Font Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            overscroll-behavior: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        #viewer-viewport {
+            touch-action: none;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+        .animate-shake {
+            animation: shake 0.35s ease-in-out;
+        }
+        @keyframes rec-blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.25; }
+        }
+        .animate-rec {
+            animation: rec-blink 1.1s infinite ease-in-out;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 9999px;
+            background: #34d399;
+            border: 2px solid #0f172a;
+            cursor: pointer;
+            box-shadow: 0 0 8px rgba(52, 211, 153, 0.55);
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col font-sans select-none">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 pointer-events-none max-w-xs w-full px-2 sm:px-0"></div>
+
+    <!-- ================================================================ -->
+    <!-- 1. LAYAR KUNCI PIN 6 DIGIT (VIEWER)                              -->
+    <!-- ================================================================ -->
+    <div id="lock-screen" class="fixed inset-0 z-50 bg-slate-950 flex flex-col items-center justify-center p-4 transition-opacity duration-300">
+        <div class="absolute inset-0 opacity-15 bg-[radial-gradient(#34d399_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none"></div>
+
+        <div class="relative z-10 w-full max-w-xs sm:max-w-sm bg-slate-900/95 backdrop-blur-xl border border-slate-800 rounded-3xl p-6 sm:p-7 shadow-2xl flex flex-col items-center">
+            <div class="w-14 h-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center mb-3 shadow-inner">
+                <svg class="w-7 h-7 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                </svg>
+            </div>
+            <h1 class="text-xl font-bold tracking-wider text-emerald-400 font-mono">CZ-CAM</h1>
+            <p class="text-xs text-slate-400 mb-5 text-center">Perangkat: <span class="text-slate-200 font-mono">SM-G532G</span> • Masukkan PIN 6 Digit</p>
+
+            <div id="pin-dots" class="flex gap-3 mb-3">
+                <span class="pin-dot w-3.5 h-3.5 rounded-full border-2 border-slate-600 bg-transparent transition-all duration-150"></span>
+                <span class="pin-dot w-3.5 h-3.5 rounded-full border-2 border-slate-600 bg-transparent transition-all duration-150"></span>
+                <span class="pin-dot w-3.5 h-3.5 rounded-full border-2 border-slate-600 bg-transparent transition-all duration-150"></span>
+                <span class="pin-dot w-3.5 h-3.5 rounded-full border-2 border-slate-600 bg-transparent transition-all duration-150"></span>
+                <span class="pin-dot w-3.5 h-3.5 rounded-full border-2 border-slate-600 bg-transparent transition-all duration-150"></span>
+                <span class="pin-dot w-3.5 h-3.5 rounded-full border-2 border-slate-600 bg-transparent transition-all duration-150"></span>
+            </div>
+
+            <p id="pin-message" class="text-xs h-5 mb-4 text-center font-medium text-slate-400">PIN Default: 123456</p>
+
+            <div id="numpad" class="grid grid-cols-3 gap-3 w-full mb-4">
+                <button data-key="1" class="num-btn py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-xl font-semibold text-white border border-slate-700 transition shadow">1</button>
+                <button data-key="2" class="num-btn py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-xl font-semibold text-white border border-slate-700 transition shadow">2</button>
+                <button data-key="3" class="num-btn py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-xl font-semibold text-white border border-slate-700 transition shadow">3</button>
+                <button data-key="4" class="num-btn py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-xl font-semibold text-white border border-slate-700 transition shadow">4</button>
+                <button data-key="5" class="num-btn py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-xl font-semibold text-white border border-slate-700 transition shadow">5</button>
+                <button data-key="6" class="num-btn py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-xl font-semibold text-white border border-slate-700 transition shadow">6</button>
+                <button data-key="7" class="num-btn py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-xl font-semibold text-white border border-slate-700 transition shadow">7</button>
+                <button data-key="8" class="num-btn py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-xl font-semibold text-white border border-slate-700 transition shadow">8</button>
+                <button data-key="9" class="num-btn py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-xl font-semibold text-white border border-slate-700 transition shadow">9</button>
+                <button data-action="clear" class="num-btn py-3 rounded-2xl bg-slate-800/60 hover:bg-rose-900/40 active:scale-95 text-xs font-bold text-rose-400 border border-slate-700/60 transition">CLEAR</button>
+                <button data-key="0" class="num-btn py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-xl font-semibold text-white border border-slate-700 transition shadow">0</button>
+                <button data-action="backspace" aria-label="Hapus satu digit" class="num-btn py-3 rounded-2xl bg-slate-800/60 hover:bg-slate-700 active:scale-95 text-slate-300 border border-slate-700/60 flex items-center justify-center transition">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M3 12l6.414 6.414a2 2 0 001.414.586H19a2 2 0 002-2V7a2 2 0 00-2-2h-8.172a2 2 0 00-1.414.586L3 12z"/>
+                    </svg>
+                </button>
+            </div>
+
+            <button id="lock-to-camera-btn" type="button" class="w-full py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-emerald-400 transition">
+                Buka sebagai Mode Kamera (HP Pengirim)
+            </button>
+        </div>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- 2. HEADER & TELEMETRI KESEHATAN SISTEM                           -->
+    <!-- ================================================================ -->
+    <div id="main-app" class="flex-1 flex flex-col justify-between min-h-screen">
+        <header class="bg-slate-950/90 backdrop-blur border-b border-slate-800 px-3 sm:px-5 py-3 sticky top-0 z-30 shadow-lg">
+            <div class="max-w-5xl mx-auto flex flex-wrap justify-between items-center gap-2.5">
+                <div class="flex items-center gap-2.5">
+                    <div id="conn-dot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></div>
+                    <div>
+                        <h1 class="text-base sm:text-lg font-bold tracking-wider text-emerald-400 leading-tight">
+                            CZ-CAM <span class="text-xs text-slate-400 font-mono font-normal">SM-G532G</span>
+                        </h1>
+                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
+                            <span id="conn-badge" class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">OFFLINE</span>
+                            <span id="net-badge" class="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">ONLINE</span>
+                            <span id="buffer-health-badge" class="hidden sm:inline px-1.5 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-800">BUF: 0s</span>
+                            <span id="queue-badge" class="px-1.5 py-0.5 rounded bg-slate-900 text-amber-300 border border-slate-800">QUEUE: 0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    <div class="flex bg-slate-900 p-1 rounded-xl border border-slate-800">
+                        <button id="mode-viewer-btn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-emerald-500 text-slate-950">Viewer</button>
+                        <button id="mode-camera-btn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-300 hover:text-white">Kamera</button>
+                    </div>
+
+                    <button id="open-settings-btn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 sm:px-3 py-2 rounded-xl border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition">
+                        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        </svg>
+                        <span class="hidden sm:inline">Pengaturan</span>
+                    </button>
+
+                    <button id="logout-btn" type="button" class="bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 px-2.5 sm:px-3 py-2 rounded-xl border border-rose-500/30 text-xs font-semibold flex items-center gap-1.5 transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                        </svg>
+                        <span class="hidden sm:inline">Kunci</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- ================================================================ -->
+        <!-- 3. PANEL MODE VIEWER (PeerJS Receiver + Digital PTZ)             -->
+        <!-- ================================================================ -->
+        <section id="viewer-section" class="flex-1 flex flex-col justify-between">
+            <main class="flex-1 flex flex-col items-center justify-center p-3 sm:p-5">
+                <div class="w-full max-w-4xl flex flex-col gap-3">
+                    <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-2.5 sm:p-3 flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+                        <input type="text" id="target-peer-id" placeholder="Masukkan Room ID Kamera (mis. czcam-a1b2c3)" class="flex-1 bg-slate-900 border border-slate-700 focus:border-emerald-400 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-white font-mono outline-none">
+                        <div class="flex gap-2">
+                            <button id="connect-cam-btn" type="button" class="flex-1 sm:flex-none bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition">Hubungkan</button>
+                            <button id="disconnect-cam-btn" type="button" class="hidden flex-1 sm:flex-none bg-rose-600 hover:bg-rose-500 active:scale-95 text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition">Putuskan</button>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-between items-center text-[11px] font-mono text-emerald-300 px-1">
+                        <span id="ptz-badge">Zoom 1.0x | X:0 Y:0</span>
+                        <span id="viewer-source-label" class="text-amber-400">MODE: SIMULASI</span>
+                    </div>
+
+                    <div id="viewer-viewport" class="relative w-full aspect-video bg-black rounded-2xl overflow-hidden border border-slate-700 shadow-2xl cursor-grab active:cursor-grabbing">
+                        <canvas id="viewer-canvas" class="w-full h-full block"></canvas>
+                        <video id="remote-video" autoplay playsinline muted class="hidden"></video>
+
+                        <div id="viewer-rec-indicator" class="hidden absolute top-3 left-3 z-20 flex items-center gap-2 bg-rose-600/90 backdrop-blur px-3 py-1 rounded-lg border border-rose-400/50 text-xs font-mono font-bold text-white shadow-lg">
+                            <span class="w-2.5 h-2.5 rounded-full bg-white animate-rec"></span>
+                            <span>REC</span>
+                            <span id="viewer-rec-timer">00:00</span>
+                        </div>
+
+                        <div class="absolute bottom-3 right-3 z-20 flex flex-col gap-1.5">
+                            <button onclick="adjustZoom(0.25)" aria-label="Perbesar" class="w-10 h-10 rounded-xl bg-slate-900/80 hover:bg-slate-800 active:scale-95 text-emerald-400 border border-slate-700 backdrop-blur font-bold text-xl flex items-center justify-center shadow-lg transition">+</button>
+                            <button onclick="adjustZoom(-0.25)" aria-label="Perkecil" class="w-10 h-10 rounded-xl bg-slate-900/80 hover:bg-slate-800 active:scale-95 text-emerald-400 border border-slate-700 backdrop-blur font-bold text-xl flex items-center justify-center shadow-lg transition">−</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <button id="viewer-record-btn" type="button" class="bg-rose-600 hover:bg-rose-500 active:scale-95 text-white px-4 py-3 rounded-2xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-lg transition">
+                            <span id="viewer-rec-dot" class="w-3 h-3 rounded-full bg-white"></span>
+                            <span id="viewer-rec-text">Rekam</span>
+                        </button>
+
+                        <button id="snapshot-btn" type="button" class="bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 px-4 py-3 rounded-2xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-lg transition">
+                            <span>Snapshot</span>
+                        </button>
+
+                        <button onclick="resetPTZ()" type="button" class="bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 px-4 py-3 rounded-2xl border border-slate-700 text-xs sm:text-sm font-semibold transition">
+                            Reset View
+                        </button>
+
+                        <button id="retry-queue-btn" type="button" class="bg-slate-800 hover:bg-slate-700 text-amber-300 px-4 py-3 rounded-2xl border border-slate-700 text-xs font-mono font-semibold transition">
+                            Retry Drive
+                        </button>
+                    </div>
+                </div>
+            </main>
+
+            <footer class="bg-slate-950/90 border-t border-slate-800 p-4">
+                <div class="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+                    <div class="bg-slate-900 p-3.5 rounded-2xl border border-slate-800 flex flex-col gap-2">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs font-semibold text-slate-300">Zoom Digital (1.0x – 4.0x)</span>
+                            <span id="zoom-value" class="text-xs font-mono font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">1.0x</span>
+                        </div>
+                        <input type="range" id="zoom-slider" min="1" max="4" step="0.1" value="1" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+                    </div>
+
+                    <div class="flex items-center justify-center md:justify-end gap-4">
+                        <div class="grid grid-cols-3 gap-1.5 bg-slate-900 p-2 rounded-2xl border border-slate-800">
+                            <div></div>
+                            <button onclick="panStep(0, 40)" aria-label="Geser Atas" class="w-11 h-11 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 border border-slate-700 flex items-center justify-center transition">▲</button>
+                            <div></div>
+                            <button onclick="panStep(40, 0)" aria-label="Geser Kiri" class="w-11 h-11 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 border border-slate-700 flex items-center justify-center transition">◀</button>
+                            <button onclick="resetPTZ()" class="w-11 h-11 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 active:scale-95 text-emerald-400 border border-emerald-500/30 text-[10px] font-mono font-bold flex items-center justify-center transition">RST</button>
+                            <button onclick="panStep(-40, 0)" aria-label="Geser Kanan" class="w-11 h-11 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 border border-slate-700 flex items-center justify-center transition">▶</button>
+                            <div></div>
+                            <button onclick="panStep(0, -40)" aria-label="Geser Bawah" class="w-11 h-11 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 border border-slate-700 flex items-center justify-center transition">▼</button>
+                            <div></div>
+                        </div>
+                    </div>
+                </div>
+            </footer>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- 4. PANEL MODE KAMERA (PeerJS + Ring Buffer Motion Recording)    -->
+        <!-- ================================================================ -->
+        <section id="camera-section" class="hidden flex-1 flex flex-col items-center justify-center p-3 sm:p-5">
+            <div class="w-full max-w-4xl flex flex-col gap-3">
+                <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                    <div class="flex flex-col gap-1">
+                        <span class="text-[11px] text-slate-400">Room ID Kamera (Masukkan di HP Viewer):</span>
+                        <div class="flex items-center gap-2">
+                            <span id="my-peer-id" class="font-mono font-bold text-emerald-400 text-sm sm:text-base bg-slate-900 px-3 py-1.5 rounded-xl border border-slate-700">czcam-......</span>
+                            <button id="copy-peer-id-btn" type="button" class="bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 px-3 py-1.5 rounded-xl text-xs font-semibold transition">Salin ID</button>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="wakelock-badge" class="text-[11px] font-mono px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-slate-400">Wake Lock: Off</span>
+                        <select id="camera-res-select" class="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-200 outline-none">
+                            <option value="low">480p (Hemat J2 Prime)</option>
+                            <option value="med" selected>720p (Sedang)</option>
+                        </select>
+                        <select id="camera-facing-select" class="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-200 outline-none">
+                            <option value="environment">Belakang</option>
+                            <option value="user">Depan</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="relative w-full aspect-video bg-black rounded-2xl overflow-hidden border border-slate-700 shadow-2xl flex items-center justify-center">
+                    <video id="local-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+                    <canvas id="motion-canvas" width="160" height="90" class="hidden"></canvas>
+
+                    <div id="cam-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-slate-400 bg-slate-950/80 p-4 text-center">
+                        <p class="text-sm font-semibold text-slate-200 mb-1">Kamera Belum Aktif</p>
+                        <p class="text-xs">Klik <span class="text-emerald-400 font-semibold">Aktifkan Kamera</span> untuk menyalakan WebRTC & Ring Buffer.</p>
+                    </div>
+
+                    <div id="cam-rec-indicator" class="hidden absolute top-3 left-3 z-20 flex items-center gap-2 bg-rose-600/90 backdrop-blur px-3 py-1 rounded-lg border border-rose-400/50 text-xs font-mono font-bold text-white shadow-lg">
+                        <span class="w-2.5 h-2.5 rounded-full bg-white animate-rec"></span>
+                        <span id="cam-rec-mode-label">EVENT REC</span>
+                        <span id="cam-rec-timer">00:00</span>
+                    </div>
+                </div>
+
+                <!-- Kontrol Kejadian (Ring Buffer Motion) -->
+                <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 grid grid-cols-1 md:grid-cols-3 gap-3 items-center">
+                    <div class="flex flex-col gap-1.5">
+                        <div class="flex justify-between text-xs font-mono">
+                            <span class="text-slate-300">Motion Meter</span>
+                            <span id="motion-score-text" class="text-emerald-400">0%</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                            <div id="motion-meter-bar" class="h-full w-0 bg-emerald-400 transition-all duration-150"></div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col gap-1">
+                        <div class="flex justify-between text-[11px] font-mono text-slate-400">
+                            <span>Sensitivitas</span>
+                            <span id="sensitivity-label">18%</span>
+                        </div>
+                        <input id="sensitivity-slider" type="range" min="5" max="60" value="18" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+                    </div>
+
+                    <div class="flex items-center justify-between gap-2">
+                        <label class="flex items-center gap-2 text-xs font-semibold text-emerald-300 cursor-pointer">
+                            <input id="motion-toggle" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded">
+                            <span>Auto-Event (Ring Buffer)</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <button id="start-camera-btn" type="button" class="bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 px-4 py-3 rounded-2xl text-xs sm:text-sm font-bold shadow-lg transition">Aktifkan Kamera</button>
+                    <button id="cam-record-btn" type="button" disabled class="bg-rose-600 hover:bg-rose-500 disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 text-white px-4 py-3 rounded-2xl text-xs sm:text-sm font-bold transition">Rekam Segmen Manual</button>
+                    <button id="stop-camera-btn" type="button" class="bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 px-4 py-3 rounded-2xl border border-slate-700 text-xs sm:text-sm font-semibold transition">Matikan Kamera</button>
+                </div>
+
+                <!-- Log Kejadian Ringkas -->
+                <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-3">
+                    <div class="flex justify-between items-center mb-1.5">
+                        <span class="text-[11px] font-mono uppercase tracking-wider text-emerald-400">Log Kejadian & Buffer</span>
+                        <span id="ring-chunks-info" class="text-[11px] font-mono text-slate-400">Ring: 0 chunk</span>
+                    </div>
+                    <div id="event-log-list" class="max-h-28 overflow-y-auto flex flex-col gap-1 text-[11px] font-mono text-slate-300">
+                        <p class="text-slate-500">Menunggu aktivitas kamera...</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- 5. MODAL PENGATURAN                                              -->
+    <!-- ================================================================ -->
+    <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="w-full max-w-2xl bg-slate-900 border border-slate-700 rounded-3xl p-5 sm:p-6 shadow-2xl my-auto max-h-[92vh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-base sm:text-lg font-bold text-white">Pengaturan CZ-CAM</h2>
+                <button id="close-settings-btn" type="button" class="text-slate-400 hover:text-white text-2xl leading-none px-1">&times;</button>
+            </div>
+
+            <!-- Ring Buffer & Segmen -->
+            <div class="bg-slate-950/70 p-4 rounded-2xl border border-slate-800 mb-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                    <label for="pre-record-select" class="block text-[11px] text-slate-300 mb-1">Pre-Record (Ring Buffer)</label>
+                    <select id="pre-record-select" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none">
+                        <option value="3">3 Detik</option>
+                        <option value="5" selected>5 Detik</option>
+                        <option value="8">8 Detik</option>
+                        <option value="10">10 Detik</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="post-record-select" class="block text-[11px] text-slate-300 mb-1">Post-Record (Setelah Sepi)</label>
+                    <select id="post-record-select" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none">
+                        <option value="5">5 Detik</option>
+                        <option value="10" selected>10 Detik</option>
+                        <option value="15">15 Detik</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="segment-duration-select" class="block text-[11px] text-slate-300 mb-1">Durasi Segmen Manual</label>
+                    <select id="segment-duration-select" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none">
+                        <option value="1" selected>1 Menit</option>
+                        <option value="5">5 Menit</option>
+                        <option value="10">10 Menit</option>
+                        <option value="0">Manual</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Penyimpanan Lokal -->
+            <div class="bg-slate-950/70 p-4 rounded-2xl border border-slate-800 mb-4 flex flex-col gap-2.5">
+                <h3 class="text-xs font-bold text-emerald-400 uppercase tracking-wider">Penyimpanan Lokal (Memori / SD Card)</h3>
+                <div class="flex flex-col sm:flex-row gap-2 sm:items-center justify-between">
+                    <button id="pick-folder-btn" type="button" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 px-3.5 py-2 rounded-xl text-xs font-semibold transition">Pilih Folder Simpan</button>
+                    <span id="folder-status-text" class="text-[11px] font-mono text-slate-400">Otomatis: Folder Download</span>
+                </div>
+            </div>
+
+            <!-- Google Drive + Retry Queue -->
+            <div class="bg-slate-950/70 p-4 rounded-2xl border border-slate-800 mb-4 flex flex-col gap-3">
+                <h3 class="text-xs font-bold text-emerald-400 uppercase tracking-wider">Backup Google Drive (Apps Script)</h3>
+                <input type="url" id="gas-url-input" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-slate-900 border border-slate-700 focus:border-emerald-400 rounded-xl px-3.5 py-2 text-xs text-white font-mono outline-none">
+                <input type="password" id="gas-token-input" placeholder="Token Rahasia" class="w-full bg-slate-900 border border-slate-700 focus:border-emerald-400 rounded-xl px-3.5 py-2 text-xs text-white font-mono outline-none">
+                <div class="flex flex-wrap gap-4">
+                    <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                        <input type="checkbox" id="auto-backup-rec" class="w-4 h-4 accent-emerald-500 rounded">
+                        <span>Auto-Backup Klip</span>
+                    </label>
+                    <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                        <input type="checkbox" id="auto-backup-snap" class="w-4 h-4 accent-emerald-500 rounded">
+                        <span>Auto-Backup Snapshot</span>
+                    </label>
+                </div>
+                <div class="flex flex-wrap justify-between items-center gap-2 pt-2 border-t border-slate-800">
+                    <button id="copy-gas-btn" type="button" class="bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-emerald-500/30 px-3 py-1.5 rounded-lg text-[11px] font-semibold transition">Salin Kode Code.gs (7 Hari Auto-Clean)</button>
+                    <button id="modal-retry-btn" type="button" class="bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 px-3 py-1.5 rounded-lg text-[11px] font-semibold transition">Proses Antrean Retry</button>
+                </div>
+            </div>
+
+            <!-- PIN -->
+            <div class="bg-slate-950/70 p-4 rounded-2xl border border-slate-800 mb-4">
+                <label for="custom-pin-input" class="block text-xs font-bold text-emerald-400 uppercase tracking-wider mb-2">PIN Viewer (6 Digit)</label>
+                <input type="password" id="custom-pin-input" maxlength="6" inputmode="numeric" placeholder="Default: 123456" class="w-full sm:w-48 bg-slate-900 border border-slate-700 focus:border-emerald-400 rounded-xl px-3.5 py-2 text-xs text-white font-mono outline-none">
+            </div>
+
+            <!-- Riwayat -->
+            <div class="bg-slate-950/70 p-4 rounded-2xl border border-slate-800 mb-4">
+                <div class="flex justify-between items-center mb-2">
+                    <h3 class="text-xs font-bold text-emerald-400 uppercase tracking-wider">Riwayat Sesi</h3>
+                    <span id="history-count" class="text-[11px] font-mono text-slate-400">0 file</span>
+                </div>
+                <div id="history-list" class="max-h-36 overflow-y-auto flex flex-col gap-2 text-xs">
+                    <p class="text-slate-500 text-center py-2">Belum ada file.</p>
+                </div>
+            </div>
+
+            <div class="flex justify-end">
+                <button id="save-settings-btn" type="button" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs text-slate-950 font-bold transition">Simpan Pengaturan</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* ==============================================================
+           KONSTANTA & UTILITAS
+        ============================================================== */
+        const KEYS = {
+            PIN: 'czcam_pin',
+            MY_PEER_ID: 'czcam_my_peer_id',
+            TARGET_PEER_ID: 'czcam_target_peer_id',
+            SEGMENT_MIN: 'czcam_segment_min',
+            PRE_SEC: 'czcam_pre_sec',
+            POST_SEC: 'czcam_post_sec',
+            SENSITIVITY: 'czcam_sensitivity',
+            GAS_URL: 'czcam_gas_url',
+            GAS_TOKEN: 'czcam_gas_token',
+            AUTO_REC: 'czcam_auto_backup_rec',
+            AUTO_SNAP: 'czcam_auto_backup_snap',
+        };
+
+        let selectedDirHandle = null;
+        let sessionHistory = [];
+        let currentMode = 'viewer';
+        let viewerUnlocked = false;
+        let isUploadingQueue = false;
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                success: 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300',
+                error: 'bg-rose-500/15 border-rose-500/40 text-rose-300',
+                info: 'bg-slate-800/95 border-slate-600 text-slate-100'
+            };
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto border backdrop-blur-md px-3.5 py-2.5 rounded-xl text-xs font-medium shadow-xl transition-all duration-300 ${colors[type] || colors.info}`;
+            el.textContent = message;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.classList.add('opacity-0', 'translate-x-4');
+                setTimeout(() => el.remove(), 300);
+            }, 3000);
+        }
+
+        function addEventLog(text) {
+            const list = document.getElementById('event-log-list');
+            if (list.querySelector('p.text-slate-500')) list.innerHTML = '';
+            const row = document.createElement('div');
+            row.textContent = `[${new Date().toLocaleTimeString('id-ID', { hour12: false })}] ${text}`;
+            list.prepend(row);
+            while (list.children.length > 30) list.lastChild.remove();
+        }
+
+        function setConnStatus(status) {
+            const badge = document.getElementById('conn-badge');
+            const dot = document.getElementById('conn-dot');
+            badge.textContent = status;
+            const map = {
+                LIVE: ['bg-emerald-500', 'text-emerald-300 border-emerald-500/40 bg-emerald-500/10'],
+                ONLINE: ['bg-sky-400', 'text-sky-300 border-sky-500/40 bg-sky-500/10'],
+                CONNECTING: ['bg-amber-400 animate-pulse', 'text-amber-300 border-amber-500/40 bg-amber-500/10'],
+                OFFLINE: ['bg-slate-500', 'text-slate-300 border-slate-700 bg-slate-800'],
+            };
+            const s = map[status] || map.OFFLINE;
+            dot.className = `w-2.5 h-2.5 rounded-full ${s[0]}`;
+            badge.className = `px-1.5 py-0.5 rounded border ${s[1]}`;
+        }
+
+        function updateNetworkBadge() {
+            const nb = document.getElementById('net-badge');
+            if (navigator.onLine) {
+                nb.textContent = 'ONLINE';
+                nb.className = 'px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/30';
+                flushDriveQueue();
+            } else {
+                nb.textContent = 'OFFLINE';
+                nb.className = 'px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30';
+            }
+        }
+        window.addEventListener('online', updateNetworkBadge);
+        window.addEventListener('offline', updateNetworkBadge);
+
+        function formatBytes(b) {
+            if (b < 1024) return `${b} B`;
+            if (b < 1048576) return `${(b / 1024).toFixed(1)} KB`;
+            return `${(b / 1048576).toFixed(2)} MB`;
+        }
+
+        function formatDuration(sec) {
+            return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+        }
+
+        /* ==============================================================
+           INDEXEDDB PERSISTENT RETRY QUEUE (GOOGLE DRIVE)
+        ============================================================== */
+        let db = null;
+        function openQueueDB() {
+            return new Promise((resolve, reject) => {
+                const req = indexedDB.open('czcam_queue_db', 1);
+                req.onupgradeneeded = (e) => {
+                    const d = e.target.result;
+                    if (!d.objectStoreNames.contains('uploads')) {
+                        d.createObjectStore('uploads', { keyPath: 'id', autoIncrement: true });
+                    }
+                };
+                req.onsuccess = (e) => { db = e.target.result; resolve(db); };
+                req.onerror = reject;
+            });
+        }
+
+        async function enqueueDriveUpload(blob, fileName, mimeType) {
+            if (!db) await openQueueDB();
+            const tx = db.transaction('uploads', 'readwrite');
+            tx.objectStore('uploads').add({ blob, fileName, mimeType, attempts: 0, createdAt: Date.now() });
+            await new Promise((r) => { tx.oncomplete = r; });
+            await updateQueueBadge();
+            flushDriveQueue();
+        }
+
+        async function updateQueueBadge() {
+            if (!db) return;
+            const tx = db.transaction('uploads', 'readonly');
+            const req = tx.objectStore('uploads').count();
+            req.onsuccess = () => {
+                document.getElementById('queue-badge').textContent = `QUEUE: ${req.result}`;
+            };
+        }
+
+        function blobToBase64(blob) {
+            return new Promise((resolve, reject) => {
+                const r = new FileReader();
+                r.onloadend = () => resolve(r.result.split(',')[1]);
+                r.onerror = reject;
+                r.readAsDataURL(blob);
+            });
+        }
+
+        async function flushDriveQueue() {
+            if (isUploadingQueue || !navigator.onLine || !db) return;
+            const gasUrl = localStorage.getItem(KEYS.GAS_URL);
+            const token = localStorage.getItem(KEYS.GAS_TOKEN) || '';
+            if (!gasUrl) return;
+
+            isUploadingQueue = true;
+            try {
+                const tx = db.transaction('uploads', 'readonly');
+                const items = await new Promise((resolve) => {
+                    const req = tx.objectStore('uploads').getAll();
+                    req.onsuccess = () => resolve(req.result || []);
+                });
+
+                for (const item of items) {
+                    if (!navigator.onLine) break;
+                    if (item.blob.size > 15 * 1024 * 1024) {
+                        const delTx = db.transaction('uploads', 'readwrite');
+                        delTx.objectStore('uploads').delete(item.id);
+                        addEventLog(`Skip Drive (>15MB): ${item.fileName}`);
+                        continue;
+                    }
+                    try {
+                        const base64Data = await blobToBase64(item.blob);
+                        await fetch(gasUrl, {
+                            method: 'POST',
+                            mode: 'no-cors',
+                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                            body: JSON.stringify({ token, fileName: item.fileName, mimeType: item.mimeType, data: base64Data })
+                        });
+                        const delTx = db.transaction('uploads', 'readwrite');
+                        delTx.objectStore('uploads').delete(item.id);
+                        addEventLog(`Drive OK: ${item.fileName}`);
+                    } catch (_) {
+                        break;
+                    }
+                }
+            } finally {
+                isUploadingQueue = false;
+                await updateQueueBadge();
+            }
+        }
+
+        /* ==============================================================
+           SIMPAN LOKAL & RIWAYAT
+        ============================================================== */
+        async function saveBlobLocally(blob, fileName) {
+            if (selectedDirHandle) {
+                try {
+                    const fh = await selectedDirHandle.getFileHandle(fileName, { create: true });
+                    const w = await fh.createWritable();
+                    await w.write(blob);
+                    await w.close();
+                    return 'Folder Pilihan';
+                } catch (_) {
+                    showToast('Gagal tulis folder pilihan, fallback ke Download.', 'error');
+                }
+            }
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 4000);
+            return 'Download';
+        }
+
+        function addHistoryEntry(fileName, size, localStatus, driveStatus) {
+            sessionHistory.unshift({ fileName, size, localStatus, driveStatus, time: new Date().toLocaleTimeString('id-ID', { hour12: false }) });
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const list = document.getElementById('history-list');
+            document.getElementById('history-count').textContent = `${sessionHistory.length} file`;
+            if (!sessionHistory.length) {
+                list.innerHTML = '<p class="text-slate-500 text-center py-2">Belum ada file.</p>';
+                return;
+            }
+            list.innerHTML = sessionHistory.map(i => `
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-2 flex justify-between items-center gap-2">
+                    <div class="min-w-0">
+                        <p class="font-mono text-[11px] text-slate-200 truncate">${i.fileName}</p>
+                        <p class="text-[10px] text-slate-400">${i.time} • ${formatBytes(i.size)}</p>
+                    </div>
+                    <div class="flex gap-1 text-[10px] font-mono shrink-0">
+                        <span class="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-300">${i.localStatus}</span>
+                        <span class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300">${i.driveStatus}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        const GAS_CODE_TEMPLATE = `const FOLDER_ID = 'MASUKKAN_ID_FOLDER_DRIVE_ANDA';
+const SECRET_TOKEN = 'token-rahasia-czcam';
+const MAX_AGE_DAYS = 7;
+
+function doPost(e) {
+  try {
+    const body = JSON.parse(e.postData.contents);
+    if (body.token !== SECRET_TOKEN) {
+      return ContentService.createTextOutput(JSON.stringify({ ok: false, error: 'Token salah' })).setMimeType(ContentService.MimeType.JSON);
+    }
+    const folder = DriveApp.getFolderById(FOLDER_ID);
+    const bytes = Utilities.base64Decode(body.data);
+    const blob = Utilities.newBlob(bytes, body.mimeType, body.fileName);
+    const file = folder.createFile(blob);
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, id: file.getId() })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: String(err) })).setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function cleanupOldCctvFiles() {
+  const folder = DriveApp.getFolderById(FOLDER_ID);
+  const cutoff = Date.now() - MAX_AGE_DAYS * 24 * 60 * 60 * 1000;
+  const files = folder.getFiles();
+  while (files.hasNext()) {
+    const f = files.next();
+    if (f.getDateCreated().getTime() < cutoff) f.setTrashed(true);
+  }
+}`;
+
+        /* ==============================================================
+           1. PIN LOCK 6 DIGIT
+        ============================================================== */
+        function getSavedPin() {
+            const p = localStorage.getItem(KEYS.PIN);
+            return (p && /^\d{6}$/.test(p)) ? p : '123456';
+        }
+        let pinInput = '', failedAttempts = 0, isLockedOut = false;
+        const lockScreen = document.getElementById('lock-screen');
+        const pinDots = document.querySelectorAll('.pin-dot');
+        const pinMessage = document.getElementById('pin-message');
+
+        function updatePinDots() {
+            pinDots.forEach((d, i) => {
+                d.classList.toggle('bg-emerald-400', i < pinInput.length);
+                d.classList.toggle('border-emerald-400', i < pinInput.length);
+            });
+        }
+
+        function verifyPin() {
+            if (pinInput === getSavedPin()) {
+                failedAttempts = 0;
+                viewerUnlocked = true;
+                lockScreen.classList.add('opacity-0', 'pointer-events-none');
+                setTimeout(() => lockScreen.classList.add('hidden'), 200);
+                switchMode('viewer');
+                pinInput = ''; updatePinDots();
+            } else {
+                failedAttempts++;
+                const box = document.getElementById('pin-dots');
+                box.classList.remove('animate-shake'); void box.offsetWidth; box.classList.add('animate-shake');
+                if (failedAttempts >= 3) {
+                    isLockedOut = true;
+                    let rem = 30;
+                    pinMessage.textContent = `Terkunci ${rem} detik...`;
+                    const iv = setInterval(() => {
+                        rem--;
+                        if (rem <= 0) { clearInterval(iv); isLockedOut = false; failedAttempts = 0; pinMessage.textContent = 'Masukkan PIN'; }
+                        else pinMessage.textContent = `Terkunci ${rem} detik...`;
+                    }, 1000);
+                } else {
+                    pinMessage.textContent = `PIN salah! Sisa ${3 - failedAttempts}x`;
+                }
+                pinInput = ''; updatePinDots();
+            }
+        }
+
+        document.getElementById('numpad').addEventListener('click', (e) => {
+            const btn = e.target.closest('button');
+            if (!btn || isLockedOut) return;
+            if (btn.dataset.key !== undefined && pinInput.length < 6) {
+                pinInput += btn.dataset.key; updatePinDots();
+                if (pinInput.length === 6) setTimeout(verifyPin, 120);
+            } else if (btn.dataset.action === 'backspace') {
+                pinInput = pinInput.slice(0, -1); updatePinDots();
+            } else if (btn.dataset.action === 'clear') {
+                pinInput = ''; updatePinDots();
+            }
+        });
+
+        document.getElementById('logout-btn').addEventListener('click', () => {
+            viewerUnlocked = false;
+            lockScreen.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+        });
+        document.getElementById('lock-to-camera-btn').addEventListener('click', () => {
+            lockScreen.classList.add('hidden', 'opacity-0', 'pointer-events-none');
+            switchMode('camera');
+        });
+
+        /* ==============================================================
+           2. DUAL MODE (VIEWER / KAMERA)
+        ============================================================== */
+        function switchMode(mode) {
+            if (mode === 'viewer' && !viewerUnlocked) {
+                lockScreen.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+                return;
+            }
+            currentMode = mode;
+            const isV = mode === 'viewer';
+            document.getElementById('viewer-section').classList.toggle('hidden', !isV);
+            document.getElementById('camera-section').classList.toggle('hidden', isV);
+            document.getElementById('mode-viewer-btn').className = `px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition ${isV ? 'bg-emerald-500 text-slate-950' : 'text-slate-300 hover:text-white'}`;
+            document.getElementById('mode-camera-btn').className = `px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition ${!isV ? 'bg-emerald-500 text-slate-950' : 'text-slate-300 hover:text-white'}`;
+            document.getElementById('logout-btn').classList.toggle('hidden', !isV);
+            if (isV) resizeViewerCanvas();
+            else initCameraPeer();
+        }
+        document.getElementById('mode-viewer-btn').addEventListener('click', () => switchMode('viewer'));
+        document.getElementById('mode-camera-btn').addEventListener('click', () => switchMode('camera'));
+
+        /* ==============================================================
+           3. MODE KAMERA (PeerJS + Ring Buffer Motion + Segment)
+        ============================================================== */
+        let camPeer = null, localStream = null, wakeLock = null;
+        let ringRecorder = null, ringChunks = [], activeEventChunks = [];
+        let isEventRecording = false, postRecordTimer = null, eventStartTime = 0;
+        let motionInterval = null, prevGrayFrame = null;
+        let manualRecorder = null, manualChunks = [], isManualRec = false, manualTimer = null, manualSec = 0, stopManualRequested = false;
+
+        function getOrCreateMyPeerId() {
+            let id = localStorage.getItem(KEYS.MY_PEER_ID);
+            if (!id) {
+                id = 'czcam-' + Math.random().toString(36).slice(2, 8);
+                localStorage.setItem(KEYS.MY_PEER_ID, id);
+            }
+            return id;
+        }
+
+        function initCameraPeer() {
+            const myId = getOrCreateMyPeerId();
+            document.getElementById('my-peer-id').textContent = myId;
+            if (camPeer && !camPeer.destroyed) return;
+            setConnStatus('CONNECTING');
+            camPeer = new Peer(myId);
+            camPeer.on('open', () => { setConnStatus('ONLINE'); addEventLog(`Peer siap: ${myId}`); });
+            camPeer.on('call', (call) => {
+                if (localStream) { call.answer(localStream); setConnStatus('LIVE'); addEventLog('Viewer terhubung'); }
+                else call.close();
+            });
+            camPeer.on('error', () => setConnStatus('OFFLINE'));
+        }
+
+        async function requestWakeLock() {
+            const badge = document.getElementById('wakelock-badge');
+            if (!('wakeLock' in navigator)) return (badge.textContent = 'Wake Lock: N/A');
+            try {
+                wakeLock = await navigator.wakeLock.request('screen');
+                badge.textContent = 'Wake Lock: Aktif';
+                badge.className = 'text-[11px] font-mono px-2.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300';
+            } catch (_) { badge.textContent = 'Wake Lock: Off'; }
+        }
+
+        document.getElementById('copy-peer-id-btn').addEventListener('click', () => {
+            const ta = document.createElement('textarea');
+            ta.value = document.getElementById('my-peer-id').textContent;
+            document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+            showToast('Room ID disalin!', 'success');
+        });
+
+        function startRingBufferRecorder() {
+            if (!localStream || !window.MediaRecorder) return;
+            const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp8') ? 'video/webm;codecs=vp8' : 'video/webm';
+            ringRecorder = new MediaRecorder(localStream, { mimeType: mime });
+            ringRecorder.ondataavailable = (e) => {
+                if (!e.data || e.data.size === 0) return;
+                const preSec = parseInt(localStorage.getItem(KEYS.PRE_SEC) || '5', 10);
+                ringChunks.push({ ts: Date.now(), blob: e.data });
+                const cutoff = Date.now() - preSec * 1000;
+                ringChunks = ringChunks.filter(c => c.ts >= cutoff);
+                document.getElementById('ring-chunks-info').textContent = `Ring: ${ringChunks.length} chunk`;
+                document.getElementById('buffer-health-badge').textContent = `BUF: ${ringChunks.length}s`;
+                if (isEventRecording) activeEventChunks.push(e.data);
+            };
+            ringRecorder.start(1000);
+        }
+
+        function triggerEventRecording() {
+            const postSec = parseInt(localStorage.getItem(KEYS.POST_SEC) || '10', 10);
+            if (!isEventRecording) {
+                isEventRecording = true;
+                eventStartTime = Date.now();
+                activeEventChunks = ringChunks.map(c => c.blob);
+                document.getElementById('cam-rec-indicator').classList.remove('hidden');
+                document.getElementById('cam-rec-mode-label').textContent = 'EVENT REC';
+                addEventLog(`Gerakan terdeteksi! Pre-buffer ${activeEventChunks.length}s digabung.`);
+            }
+            if (postRecordTimer) clearTimeout(postRecordTimer);
+            postRecordTimer = setTimeout(async () => {
+                isEventRecording = false;
+                document.getElementById('cam-rec-indicator').classList.add('hidden');
+                if (!activeEventChunks.length) return;
+                const blob = new Blob(activeEventChunks, { type: 'video/webm' });
+                activeEventChunks = [];
+                const fileName = `EVENT_SM-G532G_${new Date().toISOString().replace(/[:.]/g, '-')}.webm`;
+                const localStatus = await saveBlobLocally(blob, fileName);
+                const autoDrive = localStorage.getItem(KEYS.AUTO_REC) === 'true';
+                if (autoDrive) await enqueueDriveUpload(blob, fileName, 'video/webm');
+                addHistoryEntry(fileName, blob.size, localStatus, autoDrive ? 'Antre/OK' : 'Off');
+                addEventLog(`Event tersimpan: ${fileName}`);
+            }, postSec * 1000);
+        }
+
+        function startMotionDetection() {
+            const vid = document.getElementById('local-video');
+            const mCanvas = document.getElementById('motion-canvas');
+            const mCtx = mCanvas.getContext('2d', { willReadFrequently: true });
+            const bar = document.getElementById('motion-meter-bar');
+            const scoreText = document.getElementById('motion-score-text');
+
+            if (motionInterval) clearInterval(motionInterval);
+            motionInterval = setInterval(() => {
+                if (isEventRecording) {
+                    const sec = Math.floor((Date.now() - eventStartTime) / 1000);
+                    document.getElementById('cam-rec-timer').textContent = formatDuration(sec);
+                }
+                if (!localStream || vid.readyState < 2) return;
+                mCtx.drawImage(vid, 0, 0, mCanvas.width, mCanvas.height);
+                const data = mCtx.getImageData(0, 0, mCanvas.width, mCanvas.height).data;
+                const gray = new Uint8Array(data.length / 4);
+                for (let i = 0, j = 0; i < data.length; i += 4, j++) {
+                    gray[j] = (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114) | 0;
+                }
+                if (prevGrayFrame) {
+                    let changed = 0;
+                    for (let i = 0; i < gray.length; i++) {
+                        if (Math.abs(gray[i] - prevGrayFrame[i]) > 28) changed++;
+                    }
+                    const pct = Math.min(100, Math.round((changed / gray.length) * 100 * 2.5));
+                    bar.style.width = `${pct}%`;
+                    scoreText.textContent = `${pct}%`;
+                    const thresh = parseInt(document.getElementById('sensitivity-slider').value, 10);
+                    if (document.getElementById('motion-toggle').checked && pct >= thresh) {
+                        triggerEventRecording();
+                    }
+                }
+                prevGrayFrame = gray;
+            }, 350);
+        }
+
+        document.getElementById('sensitivity-slider').addEventListener('input', (e) => {
+            document.getElementById('sensitivity-label').textContent = `${e.target.value}%`;
+            localStorage.setItem(KEYS.SENSITIVITY, e.target.value);
+        });
+
+        document.getElementById('start-camera-btn').addEventListener('click', async () => {
+            try {
+                if (localStream) localStream.getTracks().forEach(t => t.stop());
+                const res = document.getElementById('camera-res-select').value;
+                const facingMode = document.getElementById('camera-facing-select').value;
+                const constraints = res === 'low'
+                    ? { video: { facingMode, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false }
+                    : { video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false };
+                localStream = await navigator.mediaDevices.getUserMedia(constraints);
+                document.getElementById('local-video').srcObject = localStream;
+                document.getElementById('cam-placeholder').classList.add('hidden');
+                document.getElementById('cam-record-btn').disabled = false;
+                await requestWakeLock();
+                initCameraPeer();
+                startRingBufferRecorder();
+                startMotionDetection();
+                addEventLog(`Kamera aktif (${res.toUpperCase()})`);
+            } catch (_) {
+                showToast('Gagal akses kamera. Pastikan izin aktif & HTTPS.', 'error');
+            }
+        });
+
+        document.getElementById('stop-camera-btn').addEventListener('click', () => {
+            if (motionInterval) clearInterval(motionInterval);
+            if (ringRecorder && ringRecorder.state !== 'inactive') ringRecorder.stop();
+            if (isManualRec) stopManualSeg();
+            if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+            document.getElementById('local-video').srcObject = null;
+            document.getElementById('cam-placeholder').classList.remove('hidden');
+            document.getElementById('cam-record-btn').disabled = true;
+            if (wakeLock) { wakeLock.release(); wakeLock = null; }
+            addEventLog('Kamera dimatikan.');
+        });
+
+        function startManualSeg() {
+            if (!localStream) return;
+            const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp8') ? 'video/webm;codecs=vp8' : 'video/webm';
+            manualChunks = [];
+            manualRecorder = new MediaRecorder(localStream, { mimeType: mime });
+            manualRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) manualChunks.push(e.data); };
+            manualRecorder.onstop = async () => {
+                const blob = new Blob(manualChunks, { type: 'video/webm' });
+                const fileName = `SEG_SM-G532G_${new Date().toISOString().replace(/[:.]/g, '-')}.webm`;
+                const localStatus = await saveBlobLocally(blob, fileName);
+                const autoDrive = localStorage.getItem(KEYS.AUTO_REC) === 'true';
+                if (autoDrive) await enqueueDriveUpload(blob, fileName, 'video/webm');
+                addHistoryEntry(fileName, blob.size, localStatus, autoDrive ? 'Antre/OK' : 'Off');
+                if (!stopManualRequested && localStream) startManualSeg();
+            };
+            manualRecorder.start();
+            const min = parseInt(localStorage.getItem(KEYS.SEGMENT_MIN) || '1', 10);
+            if (manualTimer) clearTimeout(manualTimer);
+            if (min > 0) manualTimer = setTimeout(() => { if (manualRecorder.state === 'recording') manualRecorder.stop(); }, min * 60 * 1000);
+        }
+
+        function stopManualSeg() {
+            stopManualRequested = true;
+            if (manualTimer) clearTimeout(manualTimer);
+            if (manualRecorder && manualRecorder.state === 'recording') manualRecorder.stop();
+            isManualRec = false;
+            clearInterval(manualTimer);
+            document.getElementById('cam-record-btn').textContent = 'Rekam Segmen Manual';
+        }
+
+        document.getElementById('cam-record-btn').addEventListener('click', () => {
+            if (isManualRec) stopManualSeg();
+            else {
+                stopManualRequested = false; isManualRec = true; manualSec = 0;
+                document.getElementById('cam-record-btn').textContent = 'Stop Segmen';
+                startManualSeg();
+            }
+        });
+
+        /* ==============================================================
+           4. MODE VIEWER (PeerJS Receiver + Digital PTZ + Snapshot)
+        ============================================================== */
+        let viewerPeer = null, currentCall = null, remoteStreamActive = false;
+        const viewerViewport = document.getElementById('viewer-viewport');
+        const viewerCanvas = document.getElementById('viewer-canvas');
+        const vctx = viewerCanvas.getContext('2d');
+        const remoteVideo = document.getElementById('remote-video');
+        const targetPeerInput = document.getElementById('target-peer-id');
+
+        document.getElementById('connect-cam-btn').addEventListener('click', () => {
+            const targetId = targetPeerInput.value.trim();
+            if (!targetId) return showToast('Masukkan Room ID Kamera.', 'error');
+            localStorage.setItem(KEYS.TARGET_PEER_ID, targetId);
+            setConnStatus('CONNECTING');
+            if (viewerPeer && !viewerPeer.destroyed) viewerPeer.destroy();
+            viewerPeer = new Peer();
+            viewerPeer.on('open', () => {
+                const dummy = document.createElement('canvas'); dummy.width = 16; dummy.height = 16;
+                currentCall = viewerPeer.call(targetId, dummy.captureStream(1));
+                currentCall.on('stream', (stream) => {
+                    remoteVideo.srcObject = stream; remoteStreamActive = true;
+                    setConnStatus('LIVE');
+                    document.getElementById('viewer-source-label').textContent = 'MODE: LIVE WEBRTC';
+                    document.getElementById('viewer-source-label').className = 'text-emerald-400';
+                    document.getElementById('connect-cam-btn').classList.add('hidden');
+                    document.getElementById('disconnect-cam-btn').classList.remove('hidden');
+                });
+                currentCall.on('close', disconnectViewer);
+            });
+            viewerPeer.on('error', () => { setConnStatus('OFFLINE'); showToast('Gagal terhubung ke Room ID.', 'error'); });
+        });
+
+        function disconnectViewer() {
+            if (currentCall) { currentCall.close(); currentCall = null; }
+            remoteVideo.srcObject = null; remoteStreamActive = false;
+            setConnStatus('OFFLINE');
+            document.getElementById('viewer-source-label').textContent = 'MODE: SIMULASI';
+            document.getElementById('viewer-source-label').className = 'text-amber-400';
+            document.getElementById('connect-cam-btn').classList.remove('hidden');
+            document.getElementById('disconnect-cam-btn').classList.add('hidden');
+        }
+        document.getElementById('disconnect-cam-btn').addEventListener('click', disconnectViewer);
+
+        let zoom = 1.0, panX = 0, panY = 0, simScanY = 0;
+        function resizeViewerCanvas() {
+            const r = viewerViewport.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            if (r.width > 0 && r.height > 0) { viewerCanvas.width = Math.round(r.width * dpr); viewerCanvas.height = Math.round(r.height * dpr); }
+        }
+        function updatePTZUI() {
+            const r = viewerViewport.getBoundingClientRect();
+            const maxX = (r.width * (zoom - 1)) / 2, maxY = (r.height * (zoom - 1)) / 2;
+            panX = Math.max(-maxX, Math.min(maxX, panX)); panY = Math.max(-maxY, Math.min(maxY, panY));
+            document.getElementById('zoom-slider').value = zoom;
+            document.getElementById('zoom-value').textContent = `${zoom.toFixed(1)}x`;
+            document.getElementById('ptz-badge').textContent = `Zoom ${zoom.toFixed(1)}x | X:${Math.round(panX)} Y:${Math.round(panY)}`;
+        }
+        function setZoom(v) { zoom = Math.max(1, Math.min(4, parseFloat(v))); if (zoom === 1) { panX = 0; panY = 0; } updatePTZUI(); }
+        function adjustZoom(d) { setZoom(zoom + d); }
+        function panStep(dx, dy) { if (zoom > 1) { panX += dx; panY += dy; updatePTZUI(); } }
+        function resetPTZ() { zoom = 1; panX = 0; panY = 0; updatePTZUI(); }
+
+        document.getElementById('zoom-slider').addEventListener('input', (e) => setZoom(e.target.value));
+        viewerViewport.addEventListener('wheel', (e) => { e.preventDefault(); adjustZoom(e.deltaY < 0 ? 0.2 : -0.2); }, { passive: false });
+
+        let isDragging = false, sx = 0, sy = 0;
+        viewerViewport.addEventListener('mousedown', (e) => { if (e.target.closest('button') || zoom <= 1) return; isDragging = true; sx = e.clientX - panX; sy = e.clientY - panY; });
+        window.addEventListener('mousemove', (e) => { if (!isDragging) return; panX = e.clientX - sx; panY = e.clientY - sy; updatePTZUI(); });
+        window.addEventListener('mouseup', () => { isDragging = false; });
+
+        let initPinch = null, initZoom = 1;
+        const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+        viewerViewport.addEventListener('touchstart', (e) => {
+            if (e.target.closest('button')) return;
+            if (e.touches.length === 2) { isDragging = false; initPinch = dist(e.touches); initZoom = zoom; }
+            else if (e.touches.length === 1 && zoom > 1) { isDragging = true; sx = e.touches[0].clientX - panX; sy = e.touches[0].clientY - panY; }
+        }, { passive: true });
+        viewerViewport.addEventListener('touchmove', (e) => {
+            if (e.touches.length === 2 && initPinch) { e.preventDefault(); setZoom(initZoom * (dist(e.touches) / initPinch)); }
+            else if (isDragging && e.touches.length === 1) { e.preventDefault(); panX = e.touches[0].clientX - sx; panY = e.touches[0].clientY - sy; updatePTZUI(); }
+        }, { passive: false });
+        viewerViewport.addEventListener('touchend', () => { isDragging = false; initPinch = null; });
+        window.addEventListener('resize', () => { resizeViewerCanvas(); updatePTZUI(); });
+
+        function renderViewerFrame() {
+            const w = viewerCanvas.width, h = viewerCanvas.height;
+            if (w > 0 && h > 0 && currentMode === 'viewer') {
+                const r = viewerViewport.getBoundingClientRect();
+                const kx = r.width ? w / r.width : 1, ky = r.height ? h / r.height : 1;
+                vctx.fillStyle = '#020617'; vctx.fillRect(0, 0, w, h);
+                vctx.save();
+                vctx.translate(w / 2 + panX * kx, h / 2 + panY * ky);
+                vctx.scale(zoom, zoom);
+                vctx.translate(-w / 2, -h / 2);
+                if (remoteStreamActive && remoteVideo.readyState >= 2) {
+                    const vr = remoteVideo.videoWidth / remoteVideo.videoHeight, cr = w / h;
+                    let dw = w, dh = h, dx = 0, dy = 0;
+                    if (vr > cr) { dh = w / vr; dy = (h - dh) / 2; } else { dw = h * vr; dx = (w - dw) / 2; }
+                    vctx.drawImage(remoteVideo, dx, dy, dw, dh);
+                } else {
+                    simScanY = (simScanY + 1.2) % h;
+                    vctx.fillStyle = '#0f172a'; vctx.fillRect(0, 0, w, h);
+                    vctx.fillStyle = 'rgba(52,211,153,0.08)'; vctx.fillRect(0, simScanY, w, 16);
+                    vctx.fillStyle = '#34d399'; vctx.font = 'bold 14px "JetBrains Mono", monospace'; vctx.textAlign = 'center';
+                    vctx.fillText('SIMULASI CCTV CZ-CAM (SM-G532G)', w / 2, h / 2);
+                }
+                vctx.restore();
+            }
+            requestAnimationFrame(renderViewerFrame);
+        }
+
+        let viewerRec = null, viewerChunks = [], isViewerRec = false, viewerSec = 0, viewerIv = null;
+        document.getElementById('viewer-record-btn').addEventListener('click', () => {
+            if (!isViewerRec) {
+                const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp8') ? 'video/webm;codecs=vp8' : 'video/webm';
+                viewerChunks = [];
+                viewerRec = new MediaRecorder(viewerCanvas.captureStream(25), { mimeType: mime });
+                viewerRec.ondataavailable = (e) => { if (e.data.size) viewerChunks.push(e.data); };
+                viewerRec.onstop = async () => {
+                    const blob = new Blob(viewerChunks, { type: 'video/webm' });
+                    const fileName = `VIEWER_SM-G532G_${new Date().toISOString().replace(/[:.]/g, '-')}.webm`;
+                    const localStatus = await saveBlobLocally(blob, fileName);
+                    const autoDrive = localStorage.getItem(KEYS.AUTO_REC) === 'true';
+                    if (autoDrive) await enqueueDriveUpload(blob, fileName, 'video/webm');
+                    addHistoryEntry(fileName, blob.size, localStatus, autoDrive ? 'Antre/OK' : 'Off');
+                };
+                viewerRec.start(); isViewerRec = true; viewerSec = 0;
+                document.getElementById('viewer-rec-indicator').classList.remove('hidden');
+                document.getElementById('viewer-rec-text').textContent = 'Stop';
+                viewerIv = setInterval(() => { viewerSec++; document.getElementById('viewer-rec-timer').textContent = formatDuration(viewerSec); }, 1000);
+            } else {
+                viewerRec.stop(); isViewerRec = false; clearInterval(viewerIv);
+                document.getElementById('viewer-rec-indicator').classList.add('hidden');
+                document.getElementById('viewer-rec-text').textContent = 'Rekam';
+            }
+        });
+
+        document.getElementById('snapshot-btn').addEventListener('click', () => {
+            viewerCanvas.toBlob(async (blob) => {
+                if (!blob) return;
+                const fileName = `SNAP_SM-G532G_${new Date().toISOString().replace(/[:.]/g, '-')}.jpg`;
+                const localStatus = await saveBlobLocally(blob, fileName);
+                const autoSnap = localStorage.getItem(KEYS.AUTO_SNAP) === 'true';
+                if (autoSnap) await enqueueDriveUpload(blob, fileName, 'image/jpeg');
+                addHistoryEntry(fileName, blob.size, localStatus, autoSnap ? 'Antre/OK' : 'Off');
+                showToast(`Snapshot disimpan (${localStatus}).`, 'success');
+            }, 'image/jpeg', 0.9);
+        });
+
+        /* ==============================================================
+           5. PENGATURAN & RETRY QUEUE
+        ============================================================== */
+        const settingsModal = document.getElementById('settings-modal');
+        document.getElementById('open-settings-btn').addEventListener('click', () => {
+            document.getElementById('pre-record-select').value = localStorage.getItem(KEYS.PRE_SEC) || '5';
+            document.getElementById('post-record-select').value = localStorage.getItem(KEYS.POST_SEC) || '10';
+            document.getElementById('segment-duration-select').value = localStorage.getItem(KEYS.SEGMENT_MIN) || '1';
+            document.getElementById('gas-url-input').value = localStorage.getItem(KEYS.GAS_URL) || '';
+            document.getElementById('gas-token-input').value = localStorage.getItem(KEYS.GAS_TOKEN) || '';
+            document.getElementById('auto-backup-rec').checked = localStorage.getItem(KEYS.AUTO_REC) === 'true';
+            document.getElementById('auto-backup-snap').checked = localStorage.getItem(KEYS.AUTO_SNAP) === 'true';
+            document.getElementById('custom-pin-input').value = getSavedPin();
+            renderHistory();
+            settingsModal.classList.remove('hidden');
+        });
+        document.getElementById('close-settings-btn').addEventListener('click', () => settingsModal.classList.add('hidden'));
+
+        document.getElementById('pick-folder-btn').addEventListener('click', async () => {
+            if (!('showDirectoryPicker' in window)) return showToast('Browser memakai fallback folder Download.', 'info');
+            try {
+                selectedDirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+                document.getElementById('folder-status-text').textContent = `Folder: ${selectedDirHandle.name}`;
+                showToast(`Folder dipilih: ${selectedDirHandle.name}`, 'success');
+            } catch (_) {}
+        });
+
+        document.getElementById('copy-gas-btn').addEventListener('click', () => {
+            const ta = document.createElement('textarea');
+            ta.value = GAS_CODE_TEMPLATE;
+            document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+            showToast('Kode Code.gs disalin!', 'success');
+        });
+
+        const triggerRetry = () => { flushDriveQueue(); showToast('Memproses antrean upload Drive...', 'info'); };
+        document.getElementById('retry-queue-btn').addEventListener('click', triggerRetry);
+        document.getElementById('modal-retry-btn').addEventListener('click', triggerRetry);
+
+        document.getElementById('save-settings-btn').addEventListener('click', () => {
+            const gasUrl = document.getElementById('gas-url-input').value.trim();
+            if (gasUrl && !/^https:\/\//i.test(gasUrl)) return showToast('URL Apps Script harus https://', 'error');
+            const pin = document.getElementById('custom-pin-input').value.trim();
+            if (pin && !/^\d{6}$/.test(pin)) return showToast('PIN harus 6 digit angka.', 'error');
+            if (pin) localStorage.setItem(KEYS.PIN, pin);
+            localStorage.setItem(KEYS.PRE_SEC, document.getElementById('pre-record-select').value);
+            localStorage.setItem(KEYS.POST_SEC, document.getElementById('post-record-select').value);
+            localStorage.setItem(KEYS.SEGMENT_MIN, document.getElementById('segment-duration-select').value);
+            localStorage.setItem(KEYS.GAS_URL, gasUrl);
+            localStorage.setItem(KEYS.GAS_TOKEN, document.getElementById('gas-token-input').value.trim());
+            localStorage.setItem(KEYS.AUTO_REC, document.getElementById('auto-backup-rec').checked ? 'true' : 'false');
+            localStorage.setItem(KEYS.AUTO_SNAP, document.getElementById('auto-backup-snap').checked ? 'true' : 'false');
+            settingsModal.classList.add('hidden');
+            showToast('Pengaturan tersimpan!', 'success');
+            flushDriveQueue();
+        });
+
+        window.onload = async () => {
+            await openQueueDB();
+            await updateQueueBadge();
+            updateNetworkBadge();
+            targetPeerInput.value = localStorage.getItem(KEYS.TARGET_PEER_ID) || '';
+            document.getElementById('my-peer-id').textContent = getOrCreateMyPeerId();
+            const sens = localStorage.getItem(KEYS.SENSITIVITY) || '18';
+            document.getElementById('sensitivity-slider').value = sens;
+            document.getElementById('sensitivity-label').textContent = `${sens}%`;
+            resizeViewerCanvas();
+            requestAnimationFrame(renderViewerFrame);
+        };
+    </script>
+</body>
+</html>

@@ -47,10 +47,19 @@
       border: 1px solid rgba(51, 65, 85, 0.65);
       backdrop-filter: blur(12px);
     }
-    /* Hide scrollbar cleanly */
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-
+    /* Fallback rotasi lanskap CSS di kamera jika screen.orientation.lock ditolak */
+    #camStage.cam-rotated-90 #localVideo {
+      transform: rotate(90deg) scale(1.33);
+    }
+    #camStage.cam-rotated-270 #localVideo {
+      transform: rotate(-90deg) scale(1.33);
+    }
+    #camStage.cam-fit-contain #localVideo {
+      object-fit: contain;
+    }
+    #camStage:not(.cam-fit-contain) #localVideo {
+      object-fit: cover;
+    }
     /* Fullscreen Viewer HUD fade */
     #viewerStage:fullscreen #viewerHud,
     #viewerStage:-webkit-full-screen #viewerHud {
@@ -68,7 +77,7 @@
 <body class="min-h-screen flex flex-col">
 
   <!-- Toast Notification Container (Menggantikan alert/confirm) -->
-  <div id="toastBox" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
+  <div id="toastBox" class="fixed top-4 left-1/2 -translate-x-1/2 z-[120] flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
 
   <!-- =========================================================
        1. LAYAR KUNCI PIN 6 DIGIT
@@ -87,7 +96,6 @@
 
       <form id="pinForm" class="space-y-4" autocomplete="off">
         <div>
-          <!-- Input PIN bebas blokir: tanpa disabled/readonly -->
           <input
             id="pinInput"
             type="password"
@@ -195,13 +203,13 @@
 
       <!-- Pratinjau Kamera Lokal -->
       <div id="camStage" class="relative w-full aspect-video bg-black rounded-3xl overflow-hidden border border-slate-800 shadow-2xl">
-        <video id="localVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+        <video id="localVideo" autoplay playsinline muted class="w-full h-full object-cover transition-transform duration-200"></video>
         <div id="camPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/90 text-slate-400 p-4 text-center">
           <svg class="w-12 h-12 mb-2 text-slate-600" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
           </svg>
           <p class="text-sm font-semibold text-slate-300">Kamera Standby</p>
-          <p class="text-xs text-slate-500 mt-1">Tekan <b>Aktifkan Kamera</b> atau mulai dari Viewer (jika izin sudah diberikan).</p>
+          <p class="text-xs text-slate-500 mt-1">Tekan <b>Aktifkan Kamera</b> atau mulai dari Viewer.</p>
         </div>
 
         <!-- Overlay Status di Layar Kamera -->
@@ -210,12 +218,15 @@
             <span id="camLiveBadge" class="text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-900/80 text-slate-300 border border-slate-700">STANDBY</span>
             <span id="camRecBadge" class="hidden text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-rose-600 text-white animate-pulse">● REC</span>
           </div>
-          <span id="camMotionBadge" class="hidden text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950">GERAKAN!</span>
+          <div class="flex items-center gap-2">
+            <span id="camLandscapeSyncBadge" class="text-[10px] font-mono px-2.5 py-1 rounded-lg bg-slate-900/85 text-sky-300 border border-sky-500/30">Lanskap: Dikontrol Viewer</span>
+            <span id="camMotionBadge" class="hidden text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950">GERAKAN!</span>
+          </div>
         </div>
       </div>
 
-      <!-- Tombol Kontrol Cepat Kamera -->
-      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+      <!-- Tombol Kontrol Cepat Kamera (tanpa tombol lanskap terpisah) -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         <button id="startCamBtn" type="button" class="py-3 px-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-bold text-xs sm:text-sm transition">
           Aktifkan Kamera
         </button>
@@ -225,10 +236,7 @@
         <button id="localTorchBtn" type="button" class="py-3 px-3 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 active:scale-95 text-amber-300 border border-amber-500/40 font-bold text-xs sm:text-sm transition">
           Torch: OFF
         </button>
-        <button id="camLandscapeBtn" type="button" class="py-3 px-3 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 active:scale-95 text-sky-300 border border-sky-500/40 font-bold text-xs sm:text-sm transition">
-          Lanskap Penuh
-        </button>
-        <button id="camRecordBtn" type="button" disabled class="col-span-2 sm:col-span-1 py-3 px-3 rounded-2xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-white border border-slate-700 font-bold text-xs sm:text-sm transition">
+        <button id="camRecordBtn" type="button" disabled class="py-3 px-3 rounded-2xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-white border border-slate-700 font-bold text-xs sm:text-sm transition">
           Rekam Manual
         </button>
       </div>
@@ -369,6 +377,11 @@
           <span class="px-5 py-3 rounded-2xl bg-emerald-500 text-slate-950 font-bold text-sm shadow-lg">▶ Tap untuk Putar Video</span>
         </button>
 
+        <!-- Indikator Rekam Klip Viewer -->
+        <div id="viewerClipRecBadge" class="hidden absolute top-3 left-3 z-20 px-3 py-1 rounded-lg bg-rose-600 text-white text-xs font-mono font-bold animate-pulse">
+          ● REKAM KLIP
+        </div>
+
         <!-- HUD Otomatis Meredup saat Fullscreen -->
         <div id="viewerHud" class="absolute inset-x-0 bottom-0 z-10 p-3 bg-gradient-to-t from-black/85 via-black/40 to-transparent flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-1.5">
@@ -378,6 +391,7 @@
             <button id="ptzResetBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-slate-300 border border-slate-700 text-[11px] font-semibold">Reset</button>
           </div>
           <div class="flex items-center gap-1.5">
+            <button id="fsClipBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-rose-500/25 hover:bg-rose-500/35 text-rose-200 border border-rose-500/40 text-xs font-bold">Klip</button>
             <button id="fsTorchBtn" type="button" disabled class="opacity-40 px-2.5 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-bold">Torch</button>
             <button id="viewerFullscreenBtn" type="button" class="px-3 py-1.5 rounded-xl bg-sky-500/25 hover:bg-sky-500/35 text-sky-200 border border-sky-500/40 text-xs font-bold">Layar Penuh</button>
           </div>
@@ -385,35 +399,72 @@
       </div>
 
       <!-- Tombol Aksi Utama Viewer -->
-      <div class="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
-        <button id="btnStartCamera" type="button" disabled class="opacity-40 cursor-not-allowed py-3 px-2 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-bold text-xs sm:text-sm transition">
+      <div class="grid grid-cols-2 sm:grid-cols-7 gap-2">
+        <button id="btnStartCamera" type="button" disabled class="opacity-40 cursor-not-allowed py-3 px-2 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-bold text-xs transition">
           Start Kamera
         </button>
-        <button id="btnStopCamera" type="button" disabled class="opacity-40 cursor-not-allowed py-3 px-2 rounded-2xl bg-rose-600 hover:bg-rose-500 active:scale-95 text-white font-bold text-xs sm:text-sm transition">
+        <button id="btnStopCamera" type="button" disabled class="opacity-40 cursor-not-allowed py-3 px-2 rounded-2xl bg-rose-600 hover:bg-rose-500 active:scale-95 text-white font-bold text-xs transition">
           Stop Kamera
         </button>
-        <button id="viewerMuteBtn" type="button" class="py-3 px-2 rounded-2xl bg-indigo-500/20 hover:bg-indigo-500/30 active:scale-95 text-indigo-200 border border-indigo-500/40 font-bold text-xs sm:text-sm transition">
+        <button id="viewerMuteBtn" type="button" class="py-3 px-2 rounded-2xl bg-indigo-500/20 hover:bg-indigo-500/30 active:scale-95 text-indigo-200 border border-indigo-500/40 font-bold text-xs transition">
           Suara: MUTE
         </button>
-        <button id="remoteTorchBtn" type="button" disabled class="opacity-40 cursor-not-allowed py-3 px-2 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 active:scale-95 text-amber-300 border border-amber-500/40 font-bold text-xs sm:text-sm transition">
+        <button id="viewerClipBtn" type="button" class="py-3 px-2 rounded-2xl bg-rose-500/20 hover:bg-rose-500/30 active:scale-95 text-rose-200 border border-rose-500/40 font-bold text-xs transition">
+          Rekam Klip
+        </button>
+        <button id="remoteTorchBtn" type="button" disabled class="opacity-40 cursor-not-allowed py-3 px-2 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 active:scale-95 text-amber-300 border border-amber-500/40 font-bold text-xs transition">
           Torch: OFF
         </button>
-        <button id="requestStreamBtn" type="button" class="py-3 px-2 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 active:scale-95 text-sky-300 border border-sky-500/40 font-bold text-xs sm:text-sm transition">
+        <button id="requestStreamBtn" type="button" class="py-3 px-2 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 active:scale-95 text-sky-300 border border-sky-500/40 font-bold text-xs transition">
           Muat Ulang
         </button>
-        <button id="snapshotBtn" type="button" class="py-3 px-2 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-white border border-slate-700 font-bold text-xs sm:text-sm transition">
+        <button id="snapshotBtn" type="button" class="py-3 px-2 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-white border border-slate-700 font-bold text-xs transition">
           Snapshot
         </button>
       </div>
 
-      <!-- Panel Pengaturan Jarak Jauh (Dasbor Viewer) -->
-      <div class="glass-card rounded-2xl p-4 space-y-3">
+      <!-- Panel Pengaturan Jarak Jauh & Lanskap (Dasbor Viewer) -->
+      <div class="glass-card rounded-2xl p-4 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 class="text-xs sm:text-sm font-bold text-emerald-400 uppercase tracking-wider">Pengaturan Jarak Jauh Kamera</h3>
-            <p id="remoteCamStatus" class="text-[11px] font-mono text-slate-400">Kamera: STANDBY | Mic: ON</p>
+            <h3 class="text-xs sm:text-sm font-bold text-emerald-400 uppercase tracking-wider">Pengaturan Jarak Jauh & Lanskap</h3>
+            <p id="remoteCamStatus" class="text-[11px] font-mono text-slate-400">Kamera: STANDBY | Mic: ON | Lanskap: OFF</p>
           </div>
           <span id="remoteSettingsLock" class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30">Terkunci (View-Only)</span>
+        </div>
+
+        <!-- Pengaturan Lanskap Terpusat di Viewer -->
+        <div class="bg-slate-950/75 rounded-2xl p-3 border border-sky-500/25 grid grid-cols-1 sm:grid-cols-4 gap-3 items-center">
+          <div class="flex items-center justify-between sm:justify-start gap-2">
+            <label class="flex items-center gap-2 text-xs font-semibold text-sky-300 cursor-pointer">
+              <input id="remoteLandscapeToggle" type="checkbox" disabled class="w-4 h-4 accent-sky-400 rounded disabled:opacity-50" />
+              <span>Lanskap Kamera</span>
+            </label>
+          </div>
+          <div>
+            <label for="remoteOrientMode" class="block text-[10px] text-slate-400 mb-1">Orientasi Lock</label>
+            <select id="remoteOrientMode" disabled class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white outline-none disabled:opacity-50">
+              <option value="auto">Auto</option>
+              <option value="landscape">Landscape Lock</option>
+              <option value="portrait">Portrait</option>
+            </select>
+          </div>
+          <div>
+            <label for="remoteCamRotate" class="block text-[10px] text-slate-400 mb-1">Rotasi Fallback Kamera</label>
+            <select id="remoteCamRotate" disabled class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white outline-none disabled:opacity-50">
+              <option value="0">0° (Normal)</option>
+              <option value="90">90° Searah</option>
+              <option value="270">270° Berlawanan</option>
+            </select>
+          </div>
+          <div class="flex gap-2">
+            <button id="remoteCamFitBtn" type="button" disabled class="flex-1 py-2 px-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 disabled:opacity-40 text-sky-200 border border-sky-500/40 text-xs font-bold transition">
+              Fit: Cover
+            </button>
+            <button id="viewerRotatePreviewBtn" type="button" class="py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold transition" title="Rotasi pratinjau Viewer">
+              ↻ 90°
+            </button>
+          </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -470,17 +521,63 @@
           </div>
         </div>
       </div>
+
+      <!-- Galeri / Daftar Klip Video Rekaman di Dasbor Viewer -->
+      <div class="glass-card rounded-2xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-xs sm:text-sm font-bold text-rose-400 uppercase tracking-wider">Klip Video Rekaman</h3>
+            <p class="text-[11px] text-slate-400">Sinkronisasi metadata klip dari Kamera (IDB/Drive) + klip tangkapan langsung Viewer.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="clipCountBadge" class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">0 Klip</span>
+            <button id="syncClipsBtn" type="button" class="px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 text-xs font-bold transition">
+              Sinkronkan
+            </button>
+          </div>
+        </div>
+
+        <div id="viewerClipsList" class="space-y-2 max-h-72 overflow-y-auto pr-1">
+          <div class="text-xs text-slate-500 text-center py-6 bg-slate-950/60 rounded-2xl border border-slate-800/80">
+            Belum ada klip video. Tekan <b>Rekam Klip</b> atau tunggu deteksi gerakan dari kamera.
+          </div>
+        </div>
+      </div>
+
+      <!-- Log Aktivitas Viewer -->
+      <div class="glass-card rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Log Viewer</h3>
+          <button id="clearViewerLogBtn" type="button" class="text-[11px] text-slate-400 hover:text-white">Bersihkan</button>
+        </div>
+        <div id="viewerLog" class="h-24 overflow-y-auto bg-slate-950 rounded-xl p-2.5 font-mono text-[11px] text-slate-300 space-y-1 border border-slate-800"></div>
+      </div>
     </section>
   </div>
 
-  <!-- Modal Ganti PIN (Tanpa alert/prompt) -->
-  <div id="pinModal" class="hidden fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+  <!-- Modal Ganti PIN -->
+  <div id="pinModal" class="hidden fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
     <div class="glass-card w-full max-w-xs rounded-3xl p-5 space-y-4">
       <h3 class="text-base font-bold text-white">Ganti PIN 6 Digit</h3>
       <input id="newPinInput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="PIN Baru (6 angka)" class="w-full bg-slate-950 border border-slate-700 rounded-2xl px-4 py-3 text-center font-mono text-lg tracking-[0.4em] text-white outline-none focus:border-emerald-400" />
       <div class="flex gap-2">
         <button id="cancelPinModalBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">Batal</button>
         <button id="savePinModalBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-bold">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Player Preview Klip Video -->
+  <div id="clipPlayerModal" class="hidden fixed inset-0 z-[115] flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
+    <div class="glass-card w-full max-w-xl rounded-3xl p-4 sm:p-5 space-y-3 border border-slate-700">
+      <div class="flex items-center justify-between gap-2">
+        <h3 id="clipPlayerTitle" class="text-sm font-bold text-white truncate">Preview Klip</h3>
+        <button id="closeClipModalBtn" type="button" class="px-3 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">Tutup</button>
+      </div>
+      <video id="clipPlayerVideo" controls autoplay playsinline class="w-full aspect-video bg-black rounded-2xl border border-slate-800"></video>
+      <div class="flex items-center justify-between text-xs text-slate-400">
+        <span id="clipPlayerMeta" class="font-mono">-</span>
+        <a id="clipPlayerDownload" download class="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold">Unduh Klip</a>
       </div>
     </div>
   </div>
@@ -502,7 +599,11 @@
       SENS: 'czcam_sensitivity',
       MOTION: 'czcam_motion_enabled',
       MIC: 'czcam_mic_enabled',
-      GAS_URL: 'czcam_gas_url'
+      GAS_URL: 'czcam_gas_url',
+      LANDSCAPE_ENABLED: 'czcam_landscape_enabled',
+      ORIENT_MODE: 'czcam_orient_mode',
+      CAM_ROTATE: 'czcam_cam_rotate',
+      CAM_FIT: 'czcam_cam_fit'
     };
 
     const PEER_CONFIG = {
@@ -532,8 +633,25 @@
       }, 3200);
     }
 
+    function formatBytes(bytes = 0) {
+      if (!bytes) return '0 B';
+      const units = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+      return `${(bytes / Math.pow(1024, i)).toFixed(1)} ${units[i]}`;
+    }
+
     function addEventLog(text) {
       const log = document.getElementById('eventLog');
+      if (!log) return;
+      const time = new Date().toLocaleTimeString('id-ID', { hour12: false });
+      const row = document.createElement('div');
+      row.innerHTML = `<span class="text-slate-500">[${time}]</span> ${text}`;
+      log.prepend(row);
+      while (log.children.length > 60) log.removeChild(log.lastChild);
+    }
+
+    function addViewerLog(text) {
+      const log = document.getElementById('viewerLog');
       if (!log) return;
       const time = new Date().toLocaleTimeString('id-ID', { hour12: false });
       const row = document.createElement('div');
@@ -560,10 +678,10 @@
     }
 
     /* =====================================================================
-       INDEXEDDB (ANTREAN GOOGLE DRIVE & DIR HANDLE)
+       INDEXEDDB (ANTREAN GOOGLE DRIVE & KLIP LOKAL VIEWER)
        ===================================================================== */
     const DB_NAME = 'czcam_db';
-    const DB_VERSION = 1;
+    const DB_VERSION = 2;
     let idb = null;
 
     function openDB() {
@@ -577,6 +695,9 @@
           }
           if (!db.objectStoreNames.contains('meta')) {
             db.createObjectStore('meta', { keyPath: 'key' });
+          }
+          if (!db.objectStoreNames.contains('viewer_clips')) {
+            db.createObjectStore('viewer_clips', { keyPath: 'id' });
           }
         };
         req.onsuccess = (e) => { idb = e.target.result; resolve(idb); };
@@ -617,6 +738,44 @@
         tx.oncomplete = res;
         tx.onerror = rej;
       });
+    }
+
+    async function saveViewerClipBlob(clipMeta, blob) {
+      try {
+        const db = await openDB();
+        await new Promise((res, rej) => {
+          const tx = db.transaction('viewer_clips', 'readwrite');
+          tx.objectStore('viewer_clips').put({ ...clipMeta, blob });
+          tx.oncomplete = res;
+          tx.onerror = rej;
+        });
+      } catch (_) {}
+    }
+
+    async function getViewerClipBlob(id) {
+      try {
+        const db = await openDB();
+        return await new Promise((res, rej) => {
+          const tx = db.transaction('viewer_clips', 'readonly');
+          const req = tx.objectStore('viewer_clips').get(id);
+          req.onsuccess = () => res(req.result ? req.result.blob : null);
+          req.onerror = () => rej(req.error);
+        });
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function deleteViewerClipBlob(id) {
+      try {
+        const db = await openDB();
+        await new Promise((res, rej) => {
+          const tx = db.transaction('viewer_clips', 'readwrite');
+          tx.objectStore('viewer_clips').delete(id);
+          tx.oncomplete = res;
+          tx.onerror = rej;
+        });
+      } catch (_) {}
     }
 
     async function updateDriveQueueCount() {
@@ -661,12 +820,16 @@
           if (resp.ok) {
             await deleteQueueItem(item.id);
             sent++;
+            cameraClipCatalog.forEach((c) => {
+              if (c.filename === item.filename) c.status = 'Drive';
+            });
           }
         } catch (err) {
           addEventLog(`Retry gagal (${item.filename}): ${err.message}`);
         }
       }
       await updateDriveQueueCount();
+      broadcastClipList();
       showToast(`Terkirim ${sent}/${items.length} ke Google Drive.`, sent > 0 ? 'success' : 'warn');
     }
 
@@ -813,6 +976,53 @@
     let motionInterval = null, prevGray = null;
     let manualRecorder = null, manualChunks = [], isManualRec = false;
 
+    let cameraClipCatalog = []; // Metadata klip lokal kamera untuk disinkronkan ke Viewer
+
+    function getLandscapeConfig() {
+      return {
+        enabled: localStorage.getItem(STORAGE_KEYS.LANDSCAPE_ENABLED) === 'true',
+        orientation: localStorage.getItem(STORAGE_KEYS.ORIENT_MODE) || 'auto',
+        rotate: parseInt(localStorage.getItem(STORAGE_KEYS.CAM_ROTATE) || '0', 10),
+        fit: localStorage.getItem(STORAGE_KEYS.CAM_FIT) || 'cover'
+      };
+    }
+
+    async function applyCameraLandscapeConfig(cfg) {
+      const clean = {
+        enabled: Boolean(cfg.enabled),
+        orientation: ['auto', 'landscape', 'portrait'].includes(cfg.orientation) ? cfg.orientation : 'auto',
+        rotate: [0, 90, 270].includes(Number(cfg.rotate)) ? Number(cfg.rotate) : 0,
+        fit: cfg.fit === 'contain' ? 'contain' : 'cover'
+      };
+      localStorage.setItem(STORAGE_KEYS.LANDSCAPE_ENABLED, String(clean.enabled));
+      localStorage.setItem(STORAGE_KEYS.ORIENT_MODE, clean.orientation);
+      localStorage.setItem(STORAGE_KEYS.CAM_ROTATE, String(clean.rotate));
+      localStorage.setItem(STORAGE_KEYS.CAM_FIT, clean.fit);
+
+      const stage = document.getElementById('camStage');
+      stage.classList.remove('cam-rotated-90', 'cam-rotated-270', 'cam-fit-contain');
+      if (clean.rotate === 90) stage.classList.add('cam-rotated-90');
+      if (clean.rotate === 270) stage.classList.add('cam-rotated-270');
+      if (clean.fit === 'contain') stage.classList.add('cam-fit-contain');
+
+      try {
+        if (clean.enabled && stage.requestFullscreen && !document.fullscreenElement) {
+          await stage.requestFullscreen().catch(() => {});
+        }
+        if (screen.orientation && screen.orientation.lock) {
+          if (clean.orientation === 'landscape' || clean.enabled) {
+            await screen.orientation.lock('landscape').catch(() => {});
+          } else if (clean.orientation === 'portrait') {
+            await screen.orientation.lock('portrait').catch(() => {});
+          }
+        }
+      } catch (_) {}
+
+      const badge = document.getElementById('camLandscapeSyncBadge');
+      badge.textContent = `Lanskap: ${clean.enabled ? 'ON' : 'OFF'} (${clean.rotate}°)`;
+      addEventLog(`Lanskap diterapkan dari Viewer: ${clean.enabled ? 'ON' : 'OFF'}, ${clean.orientation}, rotasi ${clean.rotate}°`);
+    }
+
     function hasLiveVideoTrack(stream) {
       if (!stream) return false;
       const tracks = stream.getVideoTracks();
@@ -830,7 +1040,8 @@
         motionEnabled: Boolean(document.getElementById('camMotionToggle').checked),
         micEnabled,
         torchState: !localTorchSupported ? 'unsupported' : (localTorchEnabled ? 'on' : 'off'),
-        isRecording: Boolean(isManualRec || isEventRecording)
+        isRecording: Boolean(isManualRec || isEventRecording),
+        landscape: getLandscapeConfig()
       };
     }
 
@@ -848,6 +1059,15 @@
 
     function broadcastSettingsSync(targetConn = null) {
       const msg = { type: 'settings-sync', settings: getCameraSettingsSnapshot() };
+      if (targetConn && targetConn.open) {
+        try { targetConn.send(msg); } catch (_) {}
+        return;
+      }
+      broadcastToViewers(msg);
+    }
+
+    function broadcastClipList(targetConn = null) {
+      const msg = { type: 'clip-list', clips: cameraClipCatalog.slice(0, 40) };
       if (targetConn && targetConn.open) {
         try { targetConn.send(msg); } catch (_) {}
         return;
@@ -1029,6 +1249,7 @@
             state: !localTorchSupported ? 'unsupported' : (localTorchEnabled ? 'on' : 'off')
           });
           broadcastSettingsSync(conn);
+          broadcastClipList(conn);
           updateCameraControllerUI();
         });
 
@@ -1043,6 +1264,11 @@
             } else {
               conn.send({ type: 'stream-unavailable' });
             }
+            return;
+          }
+
+          if (payload.type === 'request-clip-list') {
+            broadcastClipList(conn);
             return;
           }
 
@@ -1065,6 +1291,15 @@
             }
             const res = await detectAndSetTorch(Boolean(payload.enabled));
             broadcastToViewers({ type: 'torch-state', ...res });
+            return;
+          }
+
+          if (payload.type === 'landscape-config') {
+            if (conn.peer !== controllerPeerId) {
+              return conn.send({ type: 'control-denied', reason: 'Hanya Controller aktif.' });
+            }
+            await applyCameraLandscapeConfig(payload.config || {});
+            broadcastSettingsSync();
             return;
           }
 
@@ -1157,6 +1392,9 @@
         localStorage.setItem(STORAGE_KEYS.MIC, String(s.micEnabled));
         if (localStream) localStream.getAudioTracks().forEach((t) => { t.enabled = s.micEnabled; });
       }
+      if (s.landscape) {
+        await applyCameraLandscapeConfig(s.landscape);
+      }
       if (s.toggleManualRecord && localStream) {
         document.getElementById('camRecordBtn').click();
       }
@@ -1189,12 +1427,14 @@
     async function saveRecordedBlob(blob, prefix = 'czcam') {
       const stamp = new Date().toISOString().replace(/[:.]/g, '-');
       const filename = `${prefix}-${stamp}.webm`;
+      let savedFolder = false;
       if (dirHandle) {
         try {
           const fileHandle = await dirHandle.getFileHandle(filename, { create: true });
           const writable = await fileHandle.createWritable();
           await writable.write(blob);
           await writable.close();
+          savedFolder = true;
           addEventLog(`Tersimpan di folder: ${filename}`);
         } catch (_) {
           triggerDownload(blob, filename);
@@ -1203,6 +1443,18 @@
         triggerDownload(blob, filename);
       }
       await saveQueueItem(filename, blob);
+
+      const meta = {
+        id: `cam-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        filename,
+        createdAt: Date.now(),
+        size: blob.size,
+        source: prefix === 'motion' ? 'Motion' : 'Kamera',
+        status: savedFolder ? 'Lokal (Antrean Drive)' : 'Download (Antrean Drive)'
+      };
+      cameraClipCatalog.unshift(meta);
+      if (cameraClipCatalog.length > 40) cameraClipCatalog.length = 40;
+      broadcastToViewers({ type: 'clip-added', clip: meta });
     }
 
     function triggerDownload(blob, filename) {
@@ -1294,15 +1546,6 @@
       const res = await detectAndSetTorch(!localTorchEnabled);
       broadcastToViewers({ type: 'torch-state', ...res });
     });
-    document.getElementById('camLandscapeBtn').addEventListener('click', async () => {
-      const stage = document.getElementById('camStage');
-      try {
-        if (stage.requestFullscreen) await stage.requestFullscreen();
-        if (screen.orientation && screen.orientation.lock) {
-          await screen.orientation.lock('landscape').catch(() => {});
-        }
-      } catch (_) {}
-    });
     document.getElementById('camRecordBtn').addEventListener('click', async () => {
       const btn = document.getElementById('camRecordBtn');
       if (!isManualRec) {
@@ -1356,7 +1599,7 @@
     document.getElementById('camMotionToggle').addEventListener('change', (e) => localStorage.setItem(STORAGE_KEYS.MOTION, String(e.target.checked)));
 
     /* =====================================================================
-       MODE VIEWER
+       MODE VIEWER + KLIP VIDEO REKAMAN + LANSKAP TERPUSAT
        ===================================================================== */
     let viewerPeer = null;
     let viewerDataConn = null;
@@ -1367,8 +1610,175 @@
     let streamReceived = false;
     let retryStreamTimer = null;
 
+    let viewerClipRecorder = null;
+    let viewerClipChunks = [];
+    let isViewerRecordingClip = false;
+    let viewerClipStartTime = 0;
+    let viewerClipsCatalog = [];
+    let remoteClipsCatalog = [];
+    let viewerPreviewRotate = 0;
+    let remoteCamFitCover = true;
+
     const remoteVideo = document.getElementById('remoteVideo');
     const tapToPlayOverlay = document.getElementById('tapToPlayOverlay');
+
+    function getMergedClips() {
+      const map = new Map();
+      viewerClipsCatalog.forEach((c) => map.set(c.id, c));
+      remoteClipsCatalog.forEach((c) => {
+        if (!map.has(c.id)) map.set(c.id, c);
+      });
+      return Array.from(map.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    }
+
+    function renderViewerClipsList() {
+      const listEl = document.getElementById('viewerClipsList');
+      const merged = getMergedClips();
+      document.getElementById('clipCountBadge').textContent = `${merged.length} Klip`;
+
+      if (!merged.length) {
+        listEl.innerHTML = `<div class="text-xs text-slate-500 text-center py-6 bg-slate-950/60 rounded-2xl border border-slate-800/80">Belum ada klip video. Tekan <b>Rekam Klip</b> atau tunggu deteksi gerakan dari kamera.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = merged.map((clip) => {
+        const dt = new Date(clip.createdAt || Date.now()).toLocaleString('id-ID', { hour12: false });
+        const hasBlob = clip.source === 'Viewer';
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-950/80 border border-slate-800 rounded-2xl px-3.5 py-2.5">
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-mono font-bold text-white truncate">${clip.filename}</p>
+              <p class="text-[11px] text-slate-400">${dt} • ${formatBytes(clip.size)} • <span class="text-emerald-300">${clip.source || 'Kamera'}</span> • ${clip.status || '-'}</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              ${hasBlob ? `<button type="button" data-clip-play="${clip.id}" class="px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold">Putar</button>` : ''}
+              ${hasBlob ? `<button type="button" data-clip-dl="${clip.id}" class="px-2.5 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 text-xs font-bold">Unduh</button>` : ''}
+              <button type="button" data-clip-del="${clip.id}" data-clip-src="${clip.source || 'Kamera'}" class="px-2.5 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-bold">Hapus</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('viewerClipsList').addEventListener('click', async (e) => {
+      const playBtn = e.target.closest('[data-clip-play]');
+      const dlBtn = e.target.closest('[data-clip-dl]');
+      const delBtn = e.target.closest('[data-clip-del]');
+
+      if (playBtn) {
+        const id = playBtn.dataset.clipPlay;
+        const clip = viewerClipsCatalog.find((c) => c.id === id);
+        const blob = await getViewerClipBlob(id);
+        if (!blob) return showToast('File klip tidak ditemukan di penyimpanan lokal.', 'warn');
+        const url = URL.createObjectURL(blob);
+        const modal = document.getElementById('clipPlayerModal');
+        const vid = document.getElementById('clipPlayerVideo');
+        const dl = document.getElementById('clipPlayerDownload');
+        document.getElementById('clipPlayerTitle').textContent = clip?.filename || 'Klip Video';
+        document.getElementById('clipPlayerMeta').textContent = `${formatBytes(blob.size)} • Viewer`;
+        vid.src = url;
+        dl.href = url;
+        dl.download = clip?.filename || 'klip-czcam.webm';
+        modal.classList.remove('hidden');
+      }
+
+      if (dlBtn) {
+        const id = dlBtn.dataset.clipDl;
+        const clip = viewerClipsCatalog.find((c) => c.id === id);
+        const blob = await getViewerClipBlob(id);
+        if (!blob) return showToast('File klip tidak tersedia.', 'warn');
+        triggerDownload(blob, clip?.filename || 'klip-czcam.webm');
+      }
+
+      if (delBtn) {
+        const id = delBtn.dataset.clipDel;
+        const src = delBtn.dataset.clipSrc;
+        if (src === 'Viewer') {
+          viewerClipsCatalog = viewerClipsCatalog.filter((c) => c.id !== id);
+          await deleteViewerClipBlob(id);
+        } else {
+          remoteClipsCatalog = remoteClipsCatalog.filter((c) => c.id !== id);
+        }
+        renderViewerClipsList();
+        showToast('Klip dihapus dari daftar.', 'info');
+      }
+    });
+
+    document.getElementById('closeClipModalBtn').addEventListener('click', () => {
+      const modal = document.getElementById('clipPlayerModal');
+      const vid = document.getElementById('clipPlayerVideo');
+      vid.pause();
+      if (vid.src) URL.revokeObjectURL(vid.src);
+      vid.src = '';
+      modal.classList.add('hidden');
+    });
+
+    async function toggleViewerClipRecording() {
+      const btn = document.getElementById('viewerClipBtn');
+      const fsBtn = document.getElementById('fsClipBtn');
+      const badge = document.getElementById('viewerClipRecBadge');
+
+      if (!isViewerRecordingClip) {
+        const stream = remoteVideo.srcObject;
+        if (!stream || typeof MediaRecorder === 'undefined') {
+          return showToast('Stream video belum aktif atau browser tidak mendukung MediaRecorder.', 'warn');
+        }
+        viewerClipChunks = [];
+        try {
+          viewerClipRecorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8,opus' });
+        } catch (_) {
+          try { viewerClipRecorder = new MediaRecorder(stream); }
+          catch (_) { return showToast('Format rekaman tidak didukung di browser ini.', 'error'); }
+        }
+        viewerClipStartTime = Date.now();
+        viewerClipRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size) viewerClipChunks.push(e.data);
+        };
+        viewerClipRecorder.onstop = async () => {
+          const blob = new Blob(viewerClipChunks, { type: viewerClipRecorder.mimeType || 'video/webm' });
+          const durSec = Math.max(1, Math.round((Date.now() - viewerClipStartTime) / 1000));
+          const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+          const filename = `viewer-clip-${durSec}s-${stamp}.webm`;
+          const meta = {
+            id: `vclip-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            filename,
+            createdAt: Date.now(),
+            size: blob.size,
+            source: 'Viewer',
+            status: 'Tersimpan (IDB)'
+          };
+          await saveViewerClipBlob(meta, blob);
+          viewerClipsCatalog.unshift(meta);
+          renderViewerClipsList();
+          addViewerLog(`Klip tersimpan: ${filename} (${formatBytes(blob.size)})`);
+          showToast(`Klip tersimpan (${durSec}d).`, 'success');
+        };
+        viewerClipRecorder.start(1000);
+        isViewerRecordingClip = true;
+        btn.textContent = 'Stop Klip';
+        fsBtn.textContent = 'Stop';
+        badge.classList.remove('hidden');
+        addViewerLog('Mulai merekam klip di Viewer...');
+      } else {
+        if (viewerClipRecorder && viewerClipRecorder.state !== 'inactive') {
+          viewerClipRecorder.stop();
+        }
+        isViewerRecordingClip = false;
+        btn.textContent = 'Rekam Klip';
+        fsBtn.textContent = 'Klip';
+        badge.classList.add('hidden');
+      }
+    }
+
+    document.getElementById('viewerClipBtn').addEventListener('click', toggleViewerClipRecording);
+    document.getElementById('fsClipBtn').addEventListener('click', toggleViewerClipRecording);
+    document.getElementById('syncClipsBtn').addEventListener('click', () => {
+      if (viewerDataConn && viewerDataConn.open) {
+        viewerDataConn.send({ type: 'request-clip-list' });
+        showToast('Meminta daftar klip dari kamera...', 'info');
+      }
+      renderViewerClipsList();
+    });
 
     function updateViewerRoleUI(role, showClaim = false) {
       isController = role === 'controller';
@@ -1409,6 +1819,7 @@
       });
 
       const settingIds = [
+        'remoteLandscapeToggle', 'remoteOrientMode', 'remoteCamRotate', 'remoteCamFitBtn',
         'remoteResSelect', 'remotePreSelect', 'remotePostSelect',
         'remoteMotionToggle', 'remoteMicToggle', 'remoteSensSlider',
         'remoteRecTriggerBtn', 'remoteFlushDriveBtn'
@@ -1447,6 +1858,7 @@
     }
 
     function clearRemoteVideo() {
+      if (isViewerRecordingClip) toggleViewerClipRecording();
       if (currentCall) { try { currentCall.close(); } catch (_) {} currentCall = null; }
       remoteVideo.srcObject = null;
       streamReceived = false;
@@ -1481,14 +1893,48 @@
       if (typeof s.motionEnabled === 'boolean') document.getElementById('remoteMotionToggle').checked = s.motionEnabled;
       if (typeof s.micEnabled === 'boolean') document.getElementById('remoteMicToggle').checked = s.micEnabled;
       if (s.torchState) setTorchButtonsUI(s.torchState);
+
+      const land = s.landscape || {};
+      document.getElementById('remoteLandscapeToggle').checked = Boolean(land.enabled);
+      if (land.orientation) document.getElementById('remoteOrientMode').value = land.orientation;
+      if (land.rotate !== undefined) document.getElementById('remoteCamRotate').value = String(land.rotate);
+      remoteCamFitCover = land.fit !== 'contain';
+      document.getElementById('remoteCamFitBtn').textContent = `Fit: ${remoteCamFitCover ? 'Cover' : 'Contain'}`;
+
       document.getElementById('remoteCamStatus').textContent =
-        `Kamera: ${remoteCameraRunning ? 'AKTIF' : 'STANDBY'} | Mic: ${s.micEnabled === false ? 'OFF' : 'ON'}`;
+        `Kamera: ${remoteCameraRunning ? 'AKTIF' : 'STANDBY'} | Mic: ${s.micEnabled === false ? 'OFF' : 'ON'} | Lanskap: ${land.enabled ? 'ON' : 'OFF'}`;
     }
 
     function sendSettingsPatch(patch) {
       if (!viewerDataConn || !viewerDataConn.open || !isController) return;
       viewerDataConn.send({ type: 'update-settings', settings: patch });
     }
+
+    function sendLandscapeConfig() {
+      const cfg = {
+        enabled: document.getElementById('remoteLandscapeToggle').checked,
+        orientation: document.getElementById('remoteOrientMode').value,
+        rotate: parseInt(document.getElementById('remoteCamRotate').value, 10),
+        fit: remoteCamFitCover ? 'cover' : 'contain'
+      };
+      if (viewerDataConn && viewerDataConn.open && isController) {
+        viewerDataConn.send({ type: 'landscape-config', config: cfg });
+        addViewerLog(`Kirim lanskap: ${cfg.enabled ? 'ON' : 'OFF'}, ${cfg.orientation}, ${cfg.rotate}°`);
+      }
+    }
+
+    document.getElementById('remoteLandscapeToggle').addEventListener('change', sendLandscapeConfig);
+    document.getElementById('remoteOrientMode').addEventListener('change', sendLandscapeConfig);
+    document.getElementById('remoteCamRotate').addEventListener('change', sendLandscapeConfig);
+    document.getElementById('remoteCamFitBtn').addEventListener('click', () => {
+      remoteCamFitCover = !remoteCamFitCover;
+      document.getElementById('remoteCamFitBtn').textContent = `Fit: ${remoteCamFitCover ? 'Cover' : 'Contain'}`;
+      sendLandscapeConfig();
+    });
+    document.getElementById('viewerRotatePreviewBtn').addEventListener('click', () => {
+      viewerPreviewRotate = (viewerPreviewRotate + 90) % 360;
+      updatePTZ();
+    });
 
     document.getElementById('connectCamBtn').addEventListener('click', () => {
       const targetId = document.getElementById('targetPeerIdInput').value.trim();
@@ -1507,8 +1953,8 @@
           document.getElementById('viewerConnBadge').className = 'font-mono px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
           document.getElementById('connectCamBtn').classList.add('hidden');
           document.getElementById('disconnectCamBtn').classList.remove('hidden');
+          addViewerLog(`Terhubung ke ${targetId}`);
 
-          // Auto-retry request-stream jika video belum masuk dalam 2 detik
           streamReceived = false;
           if (retryStreamTimer) clearTimeout(retryStreamTimer);
           retryStreamTimer = setTimeout(() => {
@@ -1536,6 +1982,14 @@
             applySettingsToViewerUI(payload.settings);
           } else if (payload.type === 'torch-state') {
             setTorchButtonsUI(payload.state);
+          } else if (payload.type === 'clip-list') {
+            remoteClipsCatalog = Array.isArray(payload.clips) ? payload.clips : [];
+            renderViewerClipsList();
+          } else if (payload.type === 'clip-added' && payload.clip) {
+            remoteClipsCatalog.unshift(payload.clip);
+            renderViewerClipsList();
+            addViewerLog(`Klip baru dari kamera: ${payload.clip.filename}`);
+            showToast(`Klip baru: ${payload.clip.filename}`, 'success');
           } else if (payload.type === 'stream-unavailable') {
             remoteCameraRunning = false;
             syncViewerControlsState();
@@ -1607,6 +2061,10 @@
       }, 'image/png');
     });
 
+    document.getElementById('clearViewerLogBtn').addEventListener('click', () => {
+      document.getElementById('viewerLog').innerHTML = '';
+    });
+
     // Pengaturan Jarak Jauh Listeners
     document.getElementById('remoteResSelect').addEventListener('change', (e) => sendSettingsPatch({ resPreset: e.target.value }));
     document.getElementById('remotePreSelect').addEventListener('change', (e) => sendSettingsPatch({ preSec: parseInt(e.target.value, 10) }));
@@ -1621,7 +2079,7 @@
     document.getElementById('remoteFlushDriveBtn').addEventListener('click', () => sendSettingsPatch({ flushDrive: true }));
 
     /* =====================================================================
-       DIGITAL PTZ (ZOOM 1x-4x & PAN) + FULLSCREEN HUD AUTO-HIDE
+       DIGITAL PTZ (ZOOM 1x-4x & PAN) + ROTASI + FULLSCREEN HUD AUTO-HIDE
        ===================================================================== */
     let zoomLevel = 1, panX = 0, panY = 0, dragging = false, startX = 0, startY = 0;
     const viewerStage = document.getElementById('viewerStage');
@@ -1631,7 +2089,7 @@
       const maxPan = (zoomLevel - 1) * 140;
       panX = Math.max(-maxPan, Math.min(maxPan, panX));
       panY = Math.max(-maxPan, Math.min(maxPan, panY));
-      remoteVideo.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomLevel})`;
+      remoteVideo.style.transform = `translate(${panX}px, ${panY}px) rotate(${viewerPreviewRotate}deg) scale(${zoomLevel})`;
       document.getElementById('ptzZoomLabel').textContent = `${zoomLevel.toFixed(1)}x`;
     }
 
@@ -1645,7 +2103,7 @@
       updatePTZ();
     });
     document.getElementById('ptzResetBtn').addEventListener('click', () => {
-      zoomLevel = 1; panX = 0; panY = 0; updatePTZ();
+      zoomLevel = 1; panX = 0; panY = 0; viewerPreviewRotate = 0; updatePTZ();
     });
 
     function onDragStart(cx, cy) {
@@ -1690,7 +2148,7 @@
     /* =====================================================================
        INISIALISASI AWAL
        ===================================================================== */
-    window.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('DOMContentLoaded', async () => {
       const savedTarget = localStorage.getItem(STORAGE_KEYS.TARGET_PEER_ID);
       if (savedTarget) document.getElementById('targetPeerIdInput').value = savedTarget;
       const savedGas = localStorage.getItem(STORAGE_KEYS.GAS_URL);
@@ -1705,6 +2163,20 @@
       if (localStorage.getItem(STORAGE_KEYS.MOTION) === 'true') {
         document.getElementById('camMotionToggle').checked = true;
       }
+
+      // Muat klip Viewer tersimpan di IndexedDB
+      try {
+        const db = await openDB();
+        const storedClips = await new Promise((res, rej) => {
+          const tx = db.transaction('viewer_clips', 'readonly');
+          const req = tx.objectStore('viewer_clips').getAll();
+          req.onsuccess = () => res(req.result || []);
+          req.onerror = () => rej(req.error);
+        });
+        viewerClipsCatalog = storedClips.map(({ blob, ...meta }) => meta);
+        renderViewerClipsList();
+      } catch (_) {}
+
       pinInput.focus();
     });
   </script>

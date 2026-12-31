@@ -1,1591 +1,1712 @@
 <!DOCTYPE html>
 <html lang="id" class="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <!-- Meta Tags PWA Standalone -->
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="theme-color" content="#020617">
-    <title>CZ-CAM Galaxy A07 - CCTV HP, WebRTC, Torch & Ring Buffer</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- PeerJS CDN -->
-    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-    <!-- Font Inter & JetBrains Mono -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                        mono: ['JetBrains Mono', 'monospace'],
-                    }
-                }
-            }
-        };
-    </script>
-    <style>
-        body {
-            overscroll-behavior: none;
-            -webkit-tap-highlight-color: transparent;
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#090d16" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CZ-CAM" />
+  <title>CZ-CAM • CCTV Web (Galaxy A07)</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- PeerJS CDN -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+          }
         }
-        #viewer-viewport, #camera-viewport {
-            touch-action: none;
-        }
-        /* Fullscreen Overlay Mode untuk Viewer & Kamera Lanskap */
-        #viewer-viewport.is-fullscreen,
-        #viewer-viewport:fullscreen,
-        #viewer-viewport:-webkit-full-screen,
-        #camera-viewport.is-fullscreen,
-        #camera-viewport:fullscreen,
-        #camera-viewport:-webkit-full-screen {
-            position: fixed !important;
-            inset: 0 !important;
-            width: 100vw !important;
-            height: 100dvh !important;
-            max-width: none !important;
-            aspect-ratio: auto !important;
-            border-radius: 0 !important;
-            border: none !important;
-            z-index: 90 !important;
-            background: #000000 !important;
-        }
-        .hud-hidden {
-            opacity: 0;
-            pointer-events: none;
-            transform: translateY(8px);
-        }
-        .hud-visible {
-            opacity: 1;
-            pointer-events: auto;
-            transform: translateY(0);
-        }
-        @keyframes shake {
-            0%, 100% { transform: translateX(0); }
-            20%, 60% { transform: translateX(-8px); }
-            40%, 80% { transform: translateX(8px); }
-        }
-        .animate-shake {
-            animation: shake 0.35s ease-in-out;
-        }
-        @keyframes rec-blink {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.25; }
-        }
-        .animate-rec {
-            animation: rec-blink 1.1s infinite ease-in-out;
-        }
-        input[type="range"]::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            height: 18px;
-            width: 18px;
-            border-radius: 9999px;
-            background: #34d399;
-            border: 2px solid #0f172a;
-            cursor: pointer;
-            box-shadow: 0 0 8px rgba(52, 211, 153, 0.55);
-        }
-    </style>
-</head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans select-none">
+      }
+    };
+  </script>
 
-    <!-- Toast Container -->
-    <div id="toast-container" class="fixed top-4 right-4 z-[130] flex flex-col gap-2 pointer-events-none max-w-xs w-full px-2 sm:px-0"></div>
-
-    <!-- ================================================================ -->
-    <!-- 1. LAYAR LOGIN PIN 6 DIGIT (KEYBOARD HP + KEYPAD CADANGAN)       -->
-    <!-- ================================================================ -->
-    <div id="lock-screen" class="fixed inset-0 z-50 bg-slate-950 flex flex-col items-center justify-center p-4 transition-opacity duration-200 pointer-events-auto">
-        <div class="absolute inset-0 opacity-15 bg-[radial-gradient(#34d399_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none"></div>
-
-        <form id="pin-form" autocomplete="off" class="relative z-10 w-full max-w-xs sm:max-w-sm bg-slate-900/95 backdrop-blur-xl border border-slate-800 rounded-3xl p-6 shadow-2xl flex flex-col items-center pointer-events-auto">
-            <div class="w-14 h-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center mb-3 shadow-inner">
-                <svg class="w-7 h-7 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
-                </svg>
-            </div>
-            <h1 class="text-xl font-bold tracking-wider text-emerald-400 font-mono">CZ-CAM</h1>
-            <p class="text-xs text-slate-400 mb-4 text-center">Unit Kamera: <span class="text-slate-200 font-mono">Samsung Galaxy A07</span></p>
-
-            <!-- Input PIN numerik bebas blokir -->
-            <div class="w-full mb-3">
-                <label for="pin-input" class="sr-only">PIN 6 Digit</label>
-                <input
-                    id="pin-input"
-                    type="password"
-                    inputmode="numeric"
-                    pattern="[0-9]*"
-                    maxlength="6"
-                    enterkeyhint="done"
-                    placeholder="••••••"
-                    aria-label="Masukkan PIN 6 digit"
-                    class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/30 rounded-2xl px-4 py-3 text-center text-2xl tracking-[0.55em] font-mono text-white outline-none transition pointer-events-auto"
-                >
-            </div>
-
-            <div id="pin-dots" class="flex gap-3 mb-2">
-                <span class="pin-dot w-3 h-3 rounded-full border-2 border-slate-600 bg-transparent transition-all duration-150"></span>
-                <span class="pin-dot w-3 h-3 rounded-full border-2 border-slate-600 bg-transparent transition-all duration-150"></span>
-                <span class="pin-dot w-3 h-3 rounded-full border-2 border-slate-600 bg-transparent transition-all duration-150"></span>
-                <span class="pin-dot w-3 h-3 rounded-full border-2 border-slate-600 bg-transparent transition-all duration-150"></span>
-                <span class="pin-dot w-3 h-3 rounded-full border-2 border-slate-600 bg-transparent transition-all duration-150"></span>
-                <span class="pin-dot w-3 h-3 rounded-full border-2 border-slate-600 bg-transparent transition-all duration-150"></span>
-            </div>
-
-            <p id="pin-message" class="text-xs h-5 mb-3 text-center font-medium text-slate-400">PIN Default: 123456</p>
-
-            <button id="pin-submit-btn" type="submit" class="w-full py-2.5 mb-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 text-sm font-bold transition shadow-lg">
-                Masuk
-            </button>
-
-            <!-- Keypad Cadangan 0-9 + Backspace + Hapus -->
-            <div id="numpad" class="grid grid-cols-3 gap-2 w-full mb-4">
-                <button type="button" data-key="1" class="py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-lg font-semibold text-white border border-slate-700 transition">1</button>
-                <button type="button" data-key="2" class="py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-lg font-semibold text-white border border-slate-700 transition">2</button>
-                <button type="button" data-key="3" class="py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-lg font-semibold text-white border border-slate-700 transition">3</button>
-                <button type="button" data-key="4" class="py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-lg font-semibold text-white border border-slate-700 transition">4</button>
-                <button type="button" data-key="5" class="py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-lg font-semibold text-white border border-slate-700 transition">5</button>
-                <button type="button" data-key="6" class="py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-lg font-semibold text-white border border-slate-700 transition">6</button>
-                <button type="button" data-key="7" class="py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-lg font-semibold text-white border border-slate-700 transition">7</button>
-                <button type="button" data-key="8" class="py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-lg font-semibold text-white border border-slate-700 transition">8</button>
-                <button type="button" data-key="9" class="py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-lg font-semibold text-white border border-slate-700 transition">9</button>
-                <button type="button" data-action="clear" class="py-2.5 rounded-2xl bg-slate-800/70 hover:bg-rose-900/40 active:scale-95 text-xs font-bold text-rose-400 border border-slate-700 transition">Hapus</button>
-                <button type="button" data-key="0" class="py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-lg font-semibold text-white border border-slate-700 transition">0</button>
-                <button type="button" data-action="backspace" aria-label="Backspace" class="py-2.5 rounded-2xl bg-slate-800/70 hover:bg-slate-700 active:scale-95 text-slate-200 border border-slate-700 flex items-center justify-center transition">⌫</button>
-            </div>
-
-            <button id="lock-to-camera-btn" type="button" class="w-full py-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-emerald-400 transition">
-                Buka sebagai Mode Kamera (Galaxy A07)
-            </button>
-        </form>
-    </div>
-
-    <!-- ================================================================ -->
-    <!-- 2. HEADER UTAMA                                                  -->
-    <!-- ================================================================ -->
-    <div id="main-app" class="flex-1 flex flex-col justify-between min-h-screen">
-        <header id="app-header" class="bg-slate-950/90 backdrop-blur border-b border-slate-800 px-3 sm:px-5 py-3 sticky top-0 z-30 shadow-lg">
-            <div class="max-w-5xl mx-auto flex flex-wrap justify-between items-center gap-2.5">
-                <div class="flex items-center gap-2.5">
-                    <div id="conn-dot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></div>
-                    <div>
-                        <h1 class="text-base sm:text-lg font-bold tracking-wider text-emerald-400 leading-tight">
-                            CZ-CAM <span class="text-xs text-slate-400 font-mono font-normal">Galaxy A07</span>
-                        </h1>
-                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
-                            <span id="conn-badge" class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">OFFLINE</span>
-                            <span id="net-badge" class="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">ONLINE</span>
-                            <span id="queue-badge" class="px-1.5 py-0.5 rounded bg-slate-900 text-amber-300 border border-slate-800">ANTRE: 0</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                    <div class="flex bg-slate-900 p-1 rounded-xl border border-slate-800">
-                        <button id="mode-viewer-btn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-emerald-500 text-slate-950">Viewer</button>
-                        <button id="mode-camera-btn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-300 hover:text-white">Kamera</button>
-                    </div>
-                    <button id="open-settings-btn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-2 rounded-xl border border-slate-700 text-xs font-semibold transition">Pengaturan</button>
-                    <button id="logout-btn" type="button" class="bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 px-3 py-2 rounded-xl border border-rose-500/30 text-xs font-semibold transition">Kunci</button>
-                </div>
-            </div>
-        </header>
-
-        <!-- ================================================================ -->
-        <!-- 3. MODE VIEWER (WebRTC + Autoplay Fix + PTZ + Fullscreen)        -->
-        <!-- ================================================================ -->
-        <section id="viewer-section" class="flex-1 flex flex-col justify-between">
-            <main class="flex-1 flex flex-col items-center justify-center p-3 sm:p-5">
-                <div class="w-full max-w-4xl flex flex-col gap-3">
-                    <!-- Input ID Kamera -->
-                    <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-2.5 sm:p-3 flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
-                        <input type="text" id="target-peer-id" placeholder="Masukkan ID Kamera (mis. czcam-a1b2c3)" class="flex-1 bg-slate-950 border border-slate-700 focus:border-emerald-400 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-white font-mono outline-none">
-                        <div class="flex gap-2">
-                            <button id="connect-cam-btn" type="button" class="flex-1 sm:flex-none bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition">Hubungkan</button>
-                            <button id="disconnect-cam-btn" type="button" class="hidden flex-1 sm:flex-none bg-rose-600 hover:bg-rose-500 active:scale-95 text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition">Putuskan</button>
-                        </div>
-                    </div>
-
-                    <!-- Indikator Status Stream, Dimensi Video & Role -->
-                    <div class="flex flex-wrap justify-between items-center gap-2 text-[11px] font-mono px-1">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span id="ptz-badge" class="text-emerald-300">Zoom 1.0x | X:0 Y:0</span>
-                            <span id="video-dims-badge" class="px-2 py-0.5 rounded bg-slate-900 text-sky-300 border border-slate-700">0x0</span>
-                            <span id="stream-state-badge" class="px-2 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-700">Stream: Standby</span>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span id="viewer-role-badge" class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold">VIEW-ONLY</span>
-                            <button id="claim-control-btn" type="button" class="hidden px-2 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 font-semibold transition">Ambil Alih Kontrol</button>
-                            <span id="remote-torch-status" class="px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">Lampu: OFF</span>
-                        </div>
-                    </div>
-
-                    <!-- Viewport Viewer -->
-                    <div id="viewer-viewport" class="relative w-full aspect-video bg-black rounded-2xl overflow-hidden border border-slate-700 shadow-2xl cursor-grab active:cursor-grabbing">
-                        <video id="remoteVideo" autoplay playsinline muted class="w-full h-full object-contain bg-black transition-transform duration-75"></video>
-
-                        <!-- Overlay Tap untuk Putar (jika autoplay diblokir Chrome Android) -->
-                        <button id="tap-to-play-overlay" type="button" class="hidden absolute inset-0 z-30 bg-black/70 backdrop-blur-sm flex flex-col items-center justify-center gap-2 text-white">
-                            <span class="w-14 h-14 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center text-2xl font-bold shadow-lg">▶</span>
-                            <span class="text-sm font-bold">Tap untuk Putar</span>
-                            <span class="text-[11px] text-slate-300">Autoplay ditahan oleh browser HP</span>
-                        </button>
-
-                        <!-- Overlay Placeholder saat belum ada stream -->
-                        <div id="viewer-empty-overlay" class="absolute inset-0 z-10 flex flex-col items-center justify-center text-center p-4 bg-slate-950/85 pointer-events-none">
-                            <p class="text-sm font-semibold text-emerald-400 mb-1">Menunggu Video WebRTC</p>
-                            <p id="viewer-empty-sub" class="text-xs text-slate-400">Masukkan ID Kamera Galaxy A07 lalu tekan Hubungkan.</p>
-                        </div>
-
-                        <!-- Top-Right Fullscreen Button -->
-                        <div id="fs-top-hud" class="absolute top-3 right-3 z-20 flex items-center gap-2 transition-all duration-200 hud-visible">
-                            <button id="fullscreen-toggle-btn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-900/85 hover:bg-slate-800 text-emerald-400 border border-slate-700 backdrop-blur text-xs font-mono font-semibold shadow-lg transition">
-                                <span id="fs-btn-label">Layar Penuh</span>
-                            </button>
-                        </div>
-
-                        <!-- Floating HUD Fullscreen (Auto-hide) -->
-                        <div id="fs-floating-hud" class="hidden absolute inset-x-0 bottom-4 z-20 px-3 flex flex-wrap items-center justify-center gap-2 transition-all duration-200 hud-visible">
-                            <button onclick="adjustZoom(0.5)" type="button" class="px-3 py-2 rounded-xl bg-slate-900/90 text-emerald-400 border border-slate-700 text-xs font-mono font-bold backdrop-blur">+ Zoom</button>
-                            <button onclick="adjustZoom(-0.5)" type="button" class="px-3 py-2 rounded-xl bg-slate-900/90 text-emerald-400 border border-slate-700 text-xs font-mono font-bold backdrop-blur">− Zoom</button>
-                            <button onclick="resetPTZ()" type="button" class="px-3 py-2 rounded-xl bg-slate-900/90 text-slate-200 border border-slate-700 text-xs font-mono backdrop-blur">Reset</button>
-                            <button id="fs-torch-btn" type="button" class="px-3 py-2 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-bold backdrop-blur">Lampu</button>
-                            <button id="fs-snap-btn" type="button" class="px-3 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-bold backdrop-blur">Snapshot</button>
-                            <button id="fs-exit-btn" type="button" class="px-3 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold backdrop-blur">Keluar</button>
-                        </div>
-                    </div>
-
-                    <!-- Tombol Aksi Viewer -->
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                        <button id="remote-torch-btn" type="button" disabled class="opacity-40 cursor-not-allowed bg-amber-500/15 hover:bg-amber-500/25 active:scale-95 text-amber-300 px-3 py-3 rounded-2xl border border-amber-500/40 text-xs sm:text-sm font-bold transition">
-                            <span id="remote-torch-label">Lampu: OFF</span>
-                        </button>
-                        <button id="snapshot-btn" type="button" class="bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 px-3 py-3 rounded-2xl text-xs sm:text-sm font-bold transition">Snapshot</button>
-                        <button onclick="resetPTZ()" type="button" class="bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 px-3 py-3 rounded-2xl border border-slate-700 text-xs sm:text-sm font-semibold transition">Reset PTZ</button>
-                        <button id="request-stream-btn" type="button" class="bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 px-3 py-3 rounded-2xl border border-sky-500/40 text-xs sm:text-sm font-semibold transition">Muat Ulang Video</button>
-                    </div>
-                </div>
-            </main>
-
-            <!-- Panel Digital PTZ -->
-            <footer id="viewer-footer" class="bg-slate-950/90 border-t border-slate-800 p-4">
-                <div class="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
-                    <div class="bg-slate-900 p-3.5 rounded-2xl border border-slate-800 flex flex-col gap-2">
-                        <div class="flex justify-between items-center">
-                            <span class="text-xs font-semibold text-slate-300">Digital PTZ Zoom (1.0x – 4.0x)</span>
-                            <span id="zoom-value" class="text-xs font-mono font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">1.0x</span>
-                        </div>
-                        <input type="range" id="zoom-slider" min="1" max="4" step="0.1" value="1" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer">
-                    </div>
-
-                    <div class="flex items-center justify-center md:justify-end">
-                        <div class="grid grid-cols-3 gap-1.5 bg-slate-900 p-2 rounded-2xl border border-slate-800">
-                            <div></div>
-                            <button onclick="panStep(0, 40)" type="button" aria-label="Geser Atas" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center justify-center">▲</button>
-                            <div></div>
-                            <button onclick="panStep(40, 0)" type="button" aria-label="Geser Kiri" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center justify-center">◀</button>
-                            <button onclick="resetPTZ()" type="button" class="w-10 h-10 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 text-[10px] font-mono font-bold">RST</button>
-                            <button onclick="panStep(-40, 0)" type="button" aria-label="Geser Kanan" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center justify-center">▶</button>
-                            <div></div>
-                            <button onclick="panStep(0, -40)" type="button" aria-label="Geser Bawah" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center justify-center">▼</button>
-                            <div></div>
-                        </div>
-                    </div>
-                </div>
-            </footer>
-        </section>
-
-        <!-- ================================================================ -->
-        <!-- 4. MODE KAMERA (Galaxy A07 + Lanskap + Torch + Ring Buffer)      -->
-        <!-- ================================================================ -->
-        <section id="camera-section" class="hidden flex-1 flex flex-col items-center justify-center p-3 sm:p-5">
-            <div class="w-full max-w-4xl flex flex-col gap-3">
-                <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3.5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                    <div class="flex flex-col gap-1">
-                        <span class="text-[11px] text-slate-400">ID Kamera (Salin ke HP Viewer):</span>
-                        <div class="flex items-center gap-2">
-                            <span id="my-peer-id" class="font-mono font-bold text-emerald-400 text-sm bg-slate-950 px-3 py-1.5 rounded-xl border border-slate-700">czcam-......</span>
-                            <button id="copy-peer-id-btn" type="button" class="bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 px-3 py-1.5 rounded-xl text-xs font-semibold transition">Salin ID</button>
-                        </div>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <span id="cam-controller-badge" class="text-[11px] font-mono px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-slate-300">Viewer: 0 | Controller: -</span>
-                        <button id="release-controller-btn" type="button" class="hidden text-[11px] font-mono px-2.5 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 font-semibold transition">Lepas Controller</button>
-                        <span id="wakelock-badge" class="text-[11px] font-mono px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-slate-400">Wake Lock: Off</span>
-                        <span id="local-torch-status" class="text-[11px] font-mono px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-slate-400">Lampu: Cek</span>
-                    </div>
-                </div>
-
-                <!-- Pilihan Resolusi & Arah Kamera -->
-                <div class="flex flex-wrap gap-2 items-center text-xs">
-                    <select id="camera-res-select" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-200 outline-none">
-                        <option value="low" selected>640x480 (Ramah Encoder)</option>
-                        <option value="med">1280x720 (HD Fallback 640x480)</option>
-                    </select>
-                    <select id="camera-facing-select" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-200 outline-none">
-                        <option value="environment">Kamera Belakang</option>
-                        <option value="user">Kamera Depan</option>
-                    </select>
-                </div>
-
-                <!-- Viewport Kamera -->
-                <div id="camera-viewport" class="relative w-full aspect-video bg-black rounded-2xl overflow-hidden border border-slate-700 shadow-2xl flex items-center justify-center">
-                    <video id="local-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
-                    <canvas id="motion-canvas" width="160" height="90" class="hidden"></canvas>
-
-                    <div id="cam-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-slate-400 bg-slate-950/85 p-4 text-center">
-                        <p class="text-sm font-semibold text-slate-200 mb-1">Kamera Galaxy A07 Belum Aktif</p>
-                        <p class="text-xs">Klik <span class="text-emerald-400 font-semibold">Aktifkan Kamera</span> sebelum Viewer menekan Hubungkan.</p>
-                    </div>
-
-                    <div id="cam-rec-indicator" class="hidden absolute top-3 left-3 z-20 flex items-center gap-2 bg-rose-600/90 px-3 py-1 rounded-lg text-xs font-mono font-bold text-white shadow-lg">
-                        <span class="w-2.5 h-2.5 rounded-full bg-white animate-rec"></span>
-                        <span>REC</span>
-                        <span id="cam-rec-timer">00:00</span>
-                    </div>
-
-                    <button id="cam-landscape-btn" type="button" class="absolute top-3 right-3 z-20 px-3 py-1.5 rounded-xl bg-slate-900/85 hover:bg-slate-800 text-sky-300 border border-sky-500/40 text-xs font-mono font-semibold shadow-lg transition">
-                        <span id="cam-landscape-label">Lanskap</span>
-                    </button>
-
-                    <!-- HUD Lanskap Kamera -->
-                    <div id="cam-landscape-hud" class="hidden absolute inset-x-0 bottom-4 z-20 px-4 flex flex-wrap items-center justify-center gap-2">
-                        <span id="cam-fs-motion-badge" class="px-3 py-2 rounded-xl bg-slate-900/90 text-emerald-300 border border-slate-700 text-xs font-mono">Gerak: 0%</span>
-                        <button id="cam-fs-torch-btn" type="button" class="px-3 py-2 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-bold">Lampu</button>
-                        <button id="cam-fs-exit-btn" type="button" class="px-3 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">Keluar Lanskap</button>
-                    </div>
-                </div>
-
-                <!-- Kontrol Deteksi Gerakan (Canvas Frame-Diff) -->
-                <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3.5 grid grid-cols-1 md:grid-cols-3 gap-3 items-center">
-                    <div class="flex flex-col gap-1.5">
-                        <div class="flex justify-between text-xs font-mono">
-                            <span class="text-slate-300">Meter Gerak</span>
-                            <span id="motion-score-text" class="text-emerald-400">0%</span>
-                        </div>
-                        <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
-                            <div id="motion-meter-bar" class="h-full w-0 bg-emerald-400 transition-all duration-150"></div>
-                        </div>
-                    </div>
-
-                    <div class="flex flex-col gap-1">
-                        <div class="flex justify-between text-[11px] font-mono text-slate-400">
-                            <span>Threshold Malam/Siang</span>
-                            <span id="sensitivity-label">18%</span>
-                        </div>
-                        <input id="sensitivity-slider" type="range" min="5" max="60" value="18" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer">
-                    </div>
-
-                    <div class="flex items-center justify-between gap-2">
-                        <label class="flex items-center gap-2 text-xs font-semibold text-emerald-300 cursor-pointer">
-                            <input id="motion-toggle" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded">
-                            <span>Aktifkan Deteksi Gerakan</span>
-                        </label>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                    <button id="start-camera-btn" type="button" class="bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 px-3 py-3 rounded-2xl text-xs sm:text-sm font-bold shadow-lg transition">Aktifkan Kamera</button>
-                    <button id="local-torch-btn" type="button" disabled class="bg-amber-500/15 hover:bg-amber-500/25 disabled:opacity-40 text-amber-300 px-3 py-3 rounded-2xl border border-amber-500/40 text-xs sm:text-sm font-bold transition">Lampu: OFF</button>
-                    <button id="cam-record-btn" type="button" disabled class="bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white px-3 py-3 rounded-2xl text-xs sm:text-sm font-bold transition">Rekam Segmen</button>
-                    <button id="stop-camera-btn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-3 rounded-2xl border border-slate-700 text-xs sm:text-sm font-semibold transition">Matikan</button>
-                </div>
-
-                <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3">
-                    <div class="flex justify-between items-center mb-1.5">
-                        <span class="text-[11px] font-mono uppercase tracking-wider text-emerald-400">Log Aktivitas & Ring Buffer</span>
-                        <span id="ring-chunks-info" class="text-[11px] font-mono text-slate-400">Ring: 0 potongan</span>
-                    </div>
-                    <div id="event-log-list" class="max-h-28 overflow-y-auto flex flex-col gap-1 text-[11px] font-mono text-slate-300">
-                        <p class="text-slate-500">Menunggu aktivitas kamera...</p>
-                    </div>
-                </div>
-            </div>
-        </section>
-    </div>
-
-    <!-- ================================================================ -->
-    <!-- 5. MODAL PENGATURAN (Folder Fallback, Ring Buffer, Drive)        -->
-    <!-- ================================================================ -->
-    <div id="settings-modal" class="hidden fixed inset-0 z-[120] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-        <div class="w-full max-w-2xl bg-slate-900 border border-slate-700 rounded-3xl p-5 sm:p-6 shadow-2xl my-auto max-h-[92vh] overflow-y-auto">
-            <div class="flex justify-between items-center mb-4">
-                <h2 class="text-base sm:text-lg font-bold text-white">Pengaturan CZ-CAM</h2>
-                <button id="close-settings-btn" type="button" class="text-slate-400 hover:text-white text-2xl leading-none px-1">&times;</button>
-            </div>
-
-            <!-- Ring Buffer -->
-            <div class="bg-slate-950/70 p-4 rounded-2xl border border-slate-800 mb-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                    <label for="pre-record-select" class="block text-[11px] text-slate-300 mb-1">Pre-Record (Ring Buffer)</label>
-                    <select id="pre-record-select" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none">
-                        <option value="3">3 Detik</option>
-                        <option value="5" selected>5 Detik</option>
-                        <option value="8">8 Detik</option>
-                    </select>
-                </div>
-                <div>
-                    <label for="post-record-select" class="block text-[11px] text-slate-300 mb-1">Post-Record (Setelah Sepi)</label>
-                    <select id="post-record-select" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none">
-                        <option value="5">5 Detik</option>
-                        <option value="10" selected>10 Detik</option>
-                        <option value="15">15 Detik</option>
-                    </select>
-                </div>
-            </div>
-
-            <!-- Penyimpanan Lokal + Fallback Android -->
-            <div class="bg-slate-950/70 p-4 rounded-2xl border border-slate-800 mb-4 flex flex-col gap-2">
-                <h3 class="text-xs font-bold text-emerald-400 uppercase tracking-wider">Penyimpanan Lokal</h3>
-                <div class="flex flex-col sm:flex-row gap-2 sm:items-center justify-between">
-                    <button id="pick-folder-btn" type="button" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 px-3.5 py-2 rounded-xl text-xs font-semibold transition">Pilih Folder Penyimpanan</button>
-                    <span id="storage-status" class="text-[11px] font-mono text-slate-300">Mode: Otomatis (Download / IndexedDB)</span>
-                </div>
-            </div>
-
-            <!-- Google Drive (Apps Script) -->
-            <div class="bg-slate-950/70 p-4 rounded-2xl border border-slate-800 mb-4 flex flex-col gap-3">
-                <h3 class="text-xs font-bold text-emerald-400 uppercase tracking-wider">Integrasi Google Drive (Apps Script)</h3>
-                <input type="url" id="gas-url-input" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white font-mono outline-none">
-                <input type="password" id="gas-token-input" placeholder="Token Rahasia (opsional)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white font-mono outline-none">
-                <div class="flex flex-wrap justify-between items-center gap-2 pt-2 border-t border-slate-800">
-                    <button id="copy-gas-btn" type="button" class="bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-emerald-500/30 px-3 py-1.5 rounded-lg text-[11px] font-semibold transition">Salin Kode Code.gs (Auto-Cleanup 7 Hari)</button>
-                    <button id="modal-retry-btn" type="button" class="bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 px-3 py-1.5 rounded-lg text-[11px] font-semibold transition">Kirim Antrean IndexedDB</button>
-                </div>
-            </div>
-
-            <!-- PIN Custom -->
-            <div class="bg-slate-950/70 p-4 rounded-2xl border border-slate-800 mb-4">
-                <label for="custom-pin-input" class="block text-xs font-bold text-emerald-400 uppercase tracking-wider mb-2">PIN Login (6 Digit)</label>
-                <input type="password" id="custom-pin-input" maxlength="6" inputmode="numeric" placeholder="Default: 123456" class="w-full sm:w-48 bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white font-mono outline-none">
-            </div>
-
-            <div class="flex justify-end">
-                <button id="save-settings-btn" type="button" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs text-slate-950 font-bold transition">Simpan Pengaturan</button>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        /* ==============================================================
-           KONFIGURASI & UTILITAS
-        ============================================================== */
-        const KEYS = {
-            PIN: 'czcam_pin',
-            MY_PEER_ID: 'czcam_my_peer_id',
-            TARGET_PEER_ID: 'czcam_target_peer_id',
-            PRE_SEC: 'czcam_pre_sec',
-            POST_SEC: 'czcam_post_sec',
-            SENSITIVITY: 'czcam_sensitivity',
-            GAS_URL: 'czcam_gas_url',
-            GAS_TOKEN: 'czcam_gas_token'
-        };
-
-        // Server STUN publik untuk WebRTC PeerJS
-        const PEER_CONFIG = {
-            config: {
-                iceServers: [
-                    { urls: 'stun:stun.l.google.com:19302' },
-                    { urls: 'stun:stun1.l.google.com:19302' }
-                ]
-            }
-        };
-
-        let selectedDirHandle = null;
-        let currentMode = 'viewer';
-        let viewerUnlocked = false;
-        let isUploadingQueue = false;
-
-        const remoteVideo = document.getElementById('remoteVideo');
-        const viewerViewport = document.getElementById('viewer-viewport');
-        const cameraViewport = document.getElementById('camera-viewport');
-        const targetPeerInput = document.getElementById('target-peer-id');
-
-        function showToast(msg, type = 'info') {
-            const container = document.getElementById('toast-container');
-            const styles = {
-                success: 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300',
-                error: 'bg-rose-500/15 border-rose-500/40 text-rose-300',
-                info: 'bg-slate-800/95 border-slate-600 text-slate-100'
-            };
-            const el = document.createElement('div');
-            el.className = `pointer-events-auto border backdrop-blur px-3.5 py-2.5 rounded-xl text-xs font-medium shadow-xl transition-all duration-300 ${styles[type] || styles.info}`;
-            el.textContent = msg;
-            container.appendChild(el);
-            setTimeout(() => {
-                el.classList.add('opacity-0', 'translate-x-4');
-                setTimeout(() => el.remove(), 300);
-            }, 3000);
-        }
-
-        function addEventLog(text) {
-            const list = document.getElementById('event-log-list');
-            if (list.querySelector('p.text-slate-500')) list.innerHTML = '';
-            const row = document.createElement('div');
-            row.textContent = `[${new Date().toLocaleTimeString('id-ID', { hour12: false })}] ${text}`;
-            list.prepend(row);
-            while (list.children.length > 30) list.lastChild.remove();
-        }
-
-        function setConnStatus(status) {
-            const dot = document.getElementById('conn-dot');
-            const badge = document.getElementById('conn-badge');
-            badge.textContent = status;
-            const map = {
-                LIVE: ['bg-emerald-500', 'text-emerald-300 border-emerald-500/40 bg-emerald-500/10'],
-                ONLINE: ['bg-sky-400', 'text-sky-300 border-sky-500/40 bg-sky-500/10'],
-                CONNECTING: ['bg-amber-400 animate-pulse', 'text-amber-300 border-amber-500/40 bg-amber-500/10'],
-                OFFLINE: ['bg-slate-500', 'text-slate-300 border-slate-700 bg-slate-800']
-            };
-            const s = map[status] || map.OFFLINE;
-            dot.className = `w-2.5 h-2.5 rounded-full ${s[0]}`;
-            badge.className = `px-1.5 py-0.5 rounded border ${s[1]}`;
-        }
-
-        function updateNetworkBadge() {
-            const nb = document.getElementById('net-badge');
-            if (navigator.onLine) {
-                nb.textContent = 'ONLINE';
-                nb.className = 'px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/30';
-                flushDriveQueue();
-            } else {
-                nb.textContent = 'OFFLINE';
-                nb.className = 'px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30';
-            }
-        }
-        window.addEventListener('online', updateNetworkBadge);
-        window.addEventListener('offline', updateNetworkBadge);
-
-        function getOrCreateMyPeerId() {
-            let id = localStorage.getItem(KEYS.MY_PEER_ID);
-            if (!id) {
-                id = 'czcam-' + Math.random().toString(36).substring(2, 8);
-                localStorage.setItem(KEYS.MY_PEER_ID, id);
-            }
-            return id;
-        }
-
-        function copyTextFallback(text) {
-            const ta = document.createElement('textarea');
-            ta.value = text;
-            document.body.appendChild(ta);
-            ta.select();
-            document.execCommand('copy');
-            ta.remove();
-        }
-
-        /* ==============================================================
-           INDEXEDDB RETRY QUEUE GOOGLE DRIVE
-        ============================================================== */
-        let db = null;
-        function openQueueDB() {
-            return new Promise((resolve, reject) => {
-                const req = indexedDB.open('czcam_queue_db', 1);
-                req.onupgradeneeded = (e) => {
-                    const d = e.target.result;
-                    if (!d.objectStoreNames.contains('uploads')) {
-                        d.createObjectStore('uploads', { keyPath: 'id', autoIncrement: true });
-                    }
-                };
-                req.onsuccess = (e) => { db = e.target.result; resolve(db); };
-                req.onerror = reject;
-            });
-        }
-
-        async function updateQueueBadge() {
-            if (!db) return;
-            const tx = db.transaction('uploads', 'readonly');
-            const req = tx.objectStore('uploads').count();
-            req.onsuccess = () => {
-                document.getElementById('queue-badge').textContent = `ANTRE: ${req.result}`;
-            };
-        }
-
-        async function enqueueDriveUpload(blob, fileName, mimeType) {
-            if (!db) await openQueueDB();
-            const tx = db.transaction('uploads', 'readwrite');
-            tx.objectStore('uploads').add({ blob, fileName, mimeType, createdAt: Date.now() });
-            await new Promise((r) => { tx.oncomplete = r; });
-            await updateQueueBadge();
-            flushDriveQueue();
-        }
-
-        function blobToBase64(blob) {
-            return new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onloadend = () => resolve(reader.result.split(',')[1]);
-                reader.onerror = reject;
-                reader.readAsDataURL(blob);
-            });
-        }
-
-        async function flushDriveQueue() {
-            if (isUploadingQueue || !navigator.onLine || !db) return;
-            const gasUrl = localStorage.getItem(KEYS.GAS_URL);
-            const token = localStorage.getItem(KEYS.GAS_TOKEN) || '';
-            if (!gasUrl) return;
-
-            isUploadingQueue = true;
-            try {
-                const tx = db.transaction('uploads', 'readonly');
-                const items = await new Promise((resolve) => {
-                    const req = tx.objectStore('uploads').getAll();
-                    req.onsuccess = () => resolve(req.result || []);
-                });
-                for (const item of items) {
-                    if (!navigator.onLine) break;
-                    try {
-                        const base64 = await blobToBase64(item.blob);
-                        await fetch(gasUrl, {
-                            method: 'POST',
-                            mode: 'no-cors',
-                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                            body: JSON.stringify({ token, fileName: item.fileName, mimeType: item.mimeType, data: base64 })
-                        });
-                        const delTx = db.transaction('uploads', 'readwrite');
-                        delTx.objectStore('uploads').delete(item.id);
-                        addEventLog(`Drive OK: ${item.fileName}`);
-                    } catch (_) {
-                        break;
-                    }
-                }
-            } finally {
-                isUploadingQueue = false;
-                await updateQueueBadge();
-            }
-        }
-
-        async function saveBlobLocally(blob, fileName) {
-            if (selectedDirHandle) {
-                try {
-                    const fh = await selectedDirHandle.getFileHandle(fileName, { create: true });
-                    const w = await fh.createWritable();
-                    await w.write(blob);
-                    await w.close();
-                    return 'Folder Pilihan';
-                } catch (_) {
-                    showToast('Akses folder gagal, beralih ke Download.', 'error');
-                }
-            }
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = fileName;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 4000);
-            return 'Download';
-        }
-
-        const GAS_CODE_TEMPLATE = `const FOLDER_ID = 'MASUKKAN_ID_FOLDER_DRIVE';
-const SECRET_TOKEN = 'token-rahasia-czcam';
-const MAX_AGE_DAYS = 7;
-
-function doPost(e) {
-  try {
-    const body = JSON.parse(e.postData.contents);
-    if (body.token && body.token !== SECRET_TOKEN) {
-      return ContentService.createTextOutput(JSON.stringify({ ok: false, error: 'Token salah' }))
-        .setMimeType(ContentService.MimeType.JSON);
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #090d16;
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overscroll-behavior-y: contain;
     }
-    const folder = DriveApp.getFolderById(FOLDER_ID);
-    const bytes = Utilities.base64Decode(body.data);
-    const blob = Utilities.newBlob(bytes, body.mimeType, body.fileName);
-    const file = folder.createFile(blob);
-    return ContentService.createTextOutput(JSON.stringify({ ok: true, id: file.getId() }))
-      .setMimeType(ContentService.MimeType.JSON);
-  } catch (err) {
-    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: String(err) }))
-      .setMimeType(ContentService.MimeType.JSON);
-  }
-}
-
-function cleanupOldCctvFiles() {
-  const folder = DriveApp.getFolderById(FOLDER_ID);
-  const cutoff = Date.now() - MAX_AGE_DAYS * 24 * 60 * 60 * 1000;
-  const files = folder.getFiles();
-  while (files.hasNext()) {
-    const f = files.next();
-    if (f.getDateCreated().getTime() < cutoff) f.setTrashed(true);
-  }
-}`;
-
-        /* ==============================================================
-           1. LOGIN PIN 6 DIGIT (KEYBOARD HP + KEYPAD CADANGAN)
-        ============================================================== */
-        const lockScreen = document.getElementById('lock-screen');
-        const pinForm = document.getElementById('pin-form');
-        const pinInput = document.getElementById('pin-input');
-        const pinDots = document.querySelectorAll('.pin-dot');
-        const pinMessage = document.getElementById('pin-message');
-
-        function getSavedPin() {
-            const p = localStorage.getItem(KEYS.PIN);
-            return (p && /^\d{6}$/.test(p)) ? p : '123456';
-        }
-
-        function sanitizePin(val) {
-            return String(val || '').replace(/\D+/g, '').slice(0, 6);
-        }
-
-        function updatePinDots() {
-            const len = pinInput.value.length;
-            pinDots.forEach((d, idx) => {
-                d.classList.toggle('bg-emerald-400', idx < len);
-                d.classList.toggle('border-emerald-400', idx < len);
-            });
-        }
-
-        function verifyPin() {
-            const val = sanitizePin(pinInput.value);
-            pinInput.value = val;
-            updatePinDots();
-            if (val.length < 6) {
-                pinMessage.textContent = 'Masukkan tepat 6 digit PIN.';
-                return;
-            }
-            if (val === getSavedPin()) {
-                viewerUnlocked = true;
-                pinInput.value = '';
-                updatePinDots();
-                pinMessage.textContent = 'PIN Default: 123456';
-                lockScreen.classList.add('opacity-0', 'pointer-events-none');
-                setTimeout(() => lockScreen.classList.add('hidden'), 200);
-                switchMode('viewer');
-                showToast('Login berhasil.', 'success');
-            } else {
-                const box = document.getElementById('pin-dots');
-                box.classList.remove('animate-shake');
-                void box.offsetWidth;
-                box.classList.add('animate-shake');
-                pinInput.value = '';
-                updatePinDots();
-                pinMessage.textContent = 'PIN salah! Coba lagi.';
-            }
-        }
-
-        pinInput.addEventListener('input', () => {
-            const clean = sanitizePin(pinInput.value);
-            if (pinInput.value !== clean) pinInput.value = clean;
-            updatePinDots();
-            if (clean.length === 6) setTimeout(verifyPin, 120);
-        });
-
-        pinForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-            verifyPin();
-        });
-
-        document.getElementById('numpad').addEventListener('click', (e) => {
-            const btn = e.target.closest('button');
-            if (!btn) return;
-            let val = sanitizePin(pinInput.value);
-            if (btn.dataset.key !== undefined && val.length < 6) {
-                val += btn.dataset.key;
-                pinInput.value = val;
-                updatePinDots();
-                if (val.length === 6) setTimeout(verifyPin, 120);
-            } else if (btn.dataset.action === 'backspace') {
-                pinInput.value = val.slice(0, -1);
-                updatePinDots();
-            } else if (btn.dataset.action === 'clear') {
-                pinInput.value = '';
-                updatePinDots();
-            }
-        });
-
-        document.getElementById('logout-btn').addEventListener('click', () => {
-            exitViewerFullscreen();
-            viewerUnlocked = false;
-            pinInput.value = '';
-            updatePinDots();
-            lockScreen.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
-        });
-
-        document.getElementById('lock-to-camera-btn').addEventListener('click', () => {
-            lockScreen.classList.add('hidden', 'opacity-0', 'pointer-events-none');
-            switchMode('camera');
-        });
-
-        /* ==============================================================
-           2. DUAL MODE (VIEWER / KAMERA)
-        ============================================================== */
-        function switchMode(mode) {
-            if (mode === 'viewer' && !viewerUnlocked) {
-                lockScreen.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
-                return;
-            }
-            if (mode !== 'viewer') exitViewerFullscreen();
-            if (mode !== 'camera') exitCameraLandscape();
-            currentMode = mode;
-            const isV = mode === 'viewer';
-            document.getElementById('viewer-section').classList.toggle('hidden', !isV);
-            document.getElementById('camera-section').classList.toggle('hidden', isV);
-            document.getElementById('mode-viewer-btn').className = `px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition ${isV ? 'bg-emerald-500 text-slate-950' : 'text-slate-300 hover:text-white'}`;
-            document.getElementById('mode-camera-btn').className = `px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition ${!isV ? 'bg-emerald-500 text-slate-950' : 'text-slate-300 hover:text-white'}`;
-            document.getElementById('logout-btn').classList.toggle('hidden', !isV);
-            if (!isV) initCameraPeer();
-        }
-        document.getElementById('mode-viewer-btn').addEventListener('click', () => switchMode('viewer'));
-        document.getElementById('mode-camera-btn').addEventListener('click', () => switchMode('camera'));
-
-        /* ==============================================================
-           3. MODE KAMERA (Galaxy A07 + Controller Lock + Torch + Buffer)
-        ============================================================== */
-        let camPeer = null, localStream = null, wakeLock = null;
-        let controllerPeerId = null;
-        const activeDataConns = new Map();
-        let localTorchEnabled = false, localTorchSupported = false;
-        let ringRecorder = null, ringChunks = [], activeEventChunks = [];
-        let isEventRecording = false, eventStartTime = 0, postRecordTimer = null;
-        let motionInterval = null, prevGrayFrame = null;
-        let manualRecorder = null, manualChunks = [], isManualRec = false;
-
-        function hasLiveVideoTrack(stream) {
-            if (!stream || typeof stream.getVideoTracks !== 'function') return false;
-            return stream.getVideoTracks().some((t) => t.readyState === 'live');
-        }
-
-        function updateCameraControllerUI() {
-            const badge = document.getElementById('cam-controller-badge');
-            const releaseBtn = document.getElementById('release-controller-btn');
-            badge.textContent = `Viewer: ${activeDataConns.size} | Controller: ${controllerPeerId ? controllerPeerId.slice(-6) : '-'}`;
-            releaseBtn.classList.toggle('hidden', !controllerPeerId);
-        }
-
-        function broadcastToViewers(msg) {
-            activeDataConns.forEach((c) => {
-                if (c && c.open) {
-                    try { c.send(msg); } catch (_) {}
-                }
-            });
-        }
-
-        document.getElementById('release-controller-btn').addEventListener('click', () => {
-            if (!controllerPeerId) return;
-            const prev = activeDataConns.get(controllerPeerId);
-            controllerPeerId = null;
-            if (prev && prev.open) prev.send({ type: 'role', role: 'viewer' });
-            broadcastToViewers({ type: 'controller-released' });
-            updateCameraControllerUI();
-            addEventLog('Slot controller dilepas manual.');
-        });
-
-        function updateLocalTorchUI(statusText, isOn, canUse) {
-            document.getElementById('local-torch-status').textContent = `Lampu: ${statusText}`;
-            const btn = document.getElementById('local-torch-btn');
-            const fsBtn = document.getElementById('cam-fs-torch-btn');
-            btn.textContent = `Lampu: ${isOn ? 'ON' : 'OFF'}`;
-            fsBtn.textContent = `Lampu: ${isOn ? 'ON' : 'OFF'}`;
-            btn.disabled = !canUse;
-        }
-
-        async function detectAndSetTorch(enabled) {
-            const track = localStream && localStream.getVideoTracks ? localStream.getVideoTracks()[0] : null;
-            if (!track) {
-                localTorchSupported = false;
-                updateLocalTorchUI('N/A', false, false);
-                return { ok: false, state: 'unsupported' };
-            }
-            const caps = typeof track.getCapabilities === 'function' ? track.getCapabilities() : {};
-            if (!caps.torch) {
-                localTorchSupported = false;
-                updateLocalTorchUI('Tidak Didukung', false, false);
-                return { ok: false, state: 'unsupported' };
-            }
-            localTorchSupported = true;
-            try {
-                await track.applyConstraints({ advanced: [{ torch: Boolean(enabled) }] });
-                localTorchEnabled = Boolean(enabled);
-                updateLocalTorchUI(localTorchEnabled ? 'ON' : 'SIAP', localTorchEnabled, true);
-                return { ok: true, state: localTorchEnabled ? 'on' : 'off' };
-            } catch (err) {
-                updateLocalTorchUI('Error', localTorchEnabled, true);
-                return { ok: false, state: 'error', reason: err?.message || 'apply-failed' };
-            }
-        }
-
-        function bindCameraDataConn(conn) {
-            activeDataConns.set(conn.peer, conn);
-            updateCameraControllerUI();
-
-            const onClose = () => {
-                activeDataConns.delete(conn.peer);
-                if (conn.peer === controllerPeerId) {
-                    controllerPeerId = null;
-                    broadcastToViewers({ type: 'controller-released' });
-                    addEventLog(`Controller keluar (${conn.peer.slice(-6)}).`);
-                }
-                updateCameraControllerUI();
-            };
-
-            conn.on('open', () => {
-                if (!controllerPeerId) {
-                    controllerPeerId = conn.peer;
-                    conn.send({ type: 'role', role: 'controller' });
-                    addEventLog(`Controller aktif: ${conn.peer.slice(-6)}`);
-                } else {
-                    conn.send({ type: 'role', role: 'viewer' });
-                    addEventLog(`Viewer (View-Only) masuk: ${conn.peer.slice(-6)}`);
-                }
-                conn.send({
-                    type: 'torch-state',
-                    ok: localTorchSupported,
-                    state: !localTorchSupported ? 'unsupported' : (localTorchEnabled ? 'on' : 'off')
-                });
-                updateCameraControllerUI();
-            });
-
-            conn.on('data', async (payload) => {
-                if (!payload || typeof payload !== 'object') return;
-                // Perbaikan wajib: kamera langsung memanggil balik viewer saat request-stream
-                if (payload.type === 'request-stream') {
-                    if (hasLiveVideoTrack(localStream) && camPeer) {
-                        addEventLog(`Mengirim ulang stream ke ${conn.peer.slice(-6)}`);
-                        camPeer.call(conn.peer, localStream);
-                    } else {
-                        addEventLog('Stream belum siap saat request-stream.');
-                        conn.send({ type: 'stream-unavailable' });
-                    }
-                    return;
-                }
-                if (payload.type === 'claim-control') {
-                    if (!controllerPeerId) {
-                        controllerPeerId = conn.peer;
-                        conn.send({ type: 'role', role: 'controller' });
-                        updateCameraControllerUI();
-                    } else {
-                        conn.send({ type: 'control-denied', reason: 'Sedang dikendalikan viewer lain.' });
-                    }
-                    return;
-                }
-                if (payload.type === 'torch') {
-                    if (conn.peer !== controllerPeerId) {
-                        conn.send({ type: 'control-denied', reason: 'Mode View-Only: bukan controller aktif.' });
-                        return;
-                    }
-                    const res = await detectAndSetTorch(Boolean(payload.enabled));
-                    broadcastToViewers({ type: 'torch-state', ...res });
-                }
-            });
-
-            conn.on('close', onClose);
-            conn.on('error', onClose);
-        }
-
-        function initCameraPeer() {
-            const myId = getOrCreateMyPeerId();
-            document.getElementById('my-peer-id').textContent = myId;
-            if (camPeer && !camPeer.destroyed) return;
-            setConnStatus('CONNECTING');
-            camPeer = new Peer(myId, PEER_CONFIG);
-            camPeer.on('open', () => {
-                setConnStatus('ONLINE');
-                addEventLog(`Peer siap: ${myId}`);
-            });
-            camPeer.on('connection', bindCameraDataConn);
-            camPeer.on('call', (call) => {
-                // Wajib: pastikan localStream aktif & video track live sebelum answer
-                if (hasLiveVideoTrack(localStream)) {
-                    call.answer(localStream);
-                    setConnStatus('LIVE');
-                    addEventLog(`Menjawab panggilan media (${call.peer.slice(-6)})`);
-                } else {
-                    addEventLog('Panggilan ditolak: localStream belum live.');
-                    call.close();
-                }
-            });
-            camPeer.on('error', () => setConnStatus('OFFLINE'));
-        }
-
-        async function requestWakeLock() {
-            const badge = document.getElementById('wakelock-badge');
-            if (!('wakeLock' in navigator)) return (badge.textContent = 'Wake Lock: N/A');
-            try {
-                wakeLock = await navigator.wakeLock.request('screen');
-                badge.textContent = 'Wake Lock: Aktif';
-            } catch (_) {
-                badge.textContent = 'Wake Lock: Off';
-            }
-        }
-
-        document.getElementById('copy-peer-id-btn').addEventListener('click', () => {
-            copyTextFallback(document.getElementById('my-peer-id').textContent);
-            showToast('ID Kamera disalin!', 'success');
-        });
-
-        async function getCameraStreamWithFallback(res, facingMode) {
-            const tryList = res === 'med'
-                ? [
-                    { video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
-                    { video: { facingMode, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false },
-                    { video: { facingMode }, audio: false }
-                ]
-                : [
-                    { video: { facingMode, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false },
-                    { video: { facingMode }, audio: false }
-                ];
-            let lastErr = null;
-            for (const c of tryList) {
-                try { return await navigator.mediaDevices.getUserMedia(c); }
-                catch (err) { lastErr = err; }
-            }
-            throw lastErr || new Error('Kamera gagal dibuka');
-        }
-
-        document.getElementById('start-camera-btn').addEventListener('click', async () => {
-            try {
-                if (localStream) localStream.getTracks().forEach((t) => t.stop());
-                const res = document.getElementById('camera-res-select').value;
-                const facing = document.getElementById('camera-facing-select').value;
-                localStream = await getCameraStreamWithFallback(res, facing);
-                const localVid = document.getElementById('local-video');
-                localVid.srcObject = localStream;
-                await localVid.play().catch(() => {});
-                document.getElementById('cam-placeholder').classList.add('hidden');
-                document.getElementById('cam-record-btn').disabled = false;
-                await requestWakeLock();
-                initCameraPeer();
-                await detectAndSetTorch(false);
-                startRingBufferRecorder();
-                startMotionDetection();
-                addEventLog('Kamera aktif & siap siar WebRTC.');
-            } catch (_) {
-                showToast('Gagal mengakses kamera. Pastikan izin aktif & HTTPS.', 'error');
-            }
-        });
-
-        document.getElementById('stop-camera-btn').addEventListener('click', async () => {
-            exitCameraLandscape();
-            if (localTorchEnabled) await detectAndSetTorch(false);
-            if (motionInterval) clearInterval(motionInterval);
-            if (ringRecorder && ringRecorder.state !== 'inactive') ringRecorder.stop();
-            if (manualRecorder && manualRecorder.state === 'recording') manualRecorder.stop();
-            if (localStream) {
-                localStream.getTracks().forEach((t) => t.stop());
-                localStream = null;
-            }
-            document.getElementById('local-video').srcObject = null;
-            document.getElementById('cam-placeholder').classList.remove('hidden');
-            document.getElementById('cam-record-btn').disabled = true;
-            updateLocalTorchUI('Off', false, false);
-            if (wakeLock) { wakeLock.release(); wakeLock = null; }
-            addEventLog('Kamera dimatikan.');
-        });
-
-        document.getElementById('local-torch-btn').addEventListener('click', async () => {
-            const res = await detectAndSetTorch(!localTorchEnabled);
-            if (!res.ok) showToast('Lampu kamera tidak didukung browser ini.', 'error');
-            broadcastToViewers({ type: 'torch-state', ...res });
-        });
-
-        /* Mode Lanskap Kamera */
-        function isCameraLandscapeActive() {
-            return Boolean(document.fullscreenElement === cameraViewport || cameraViewport.classList.contains('is-fullscreen'));
-        }
-        function syncCameraLandscapeUI() {
-            const active = isCameraLandscapeActive();
-            document.getElementById('cam-landscape-hud').classList.toggle('hidden', !active);
-            document.getElementById('cam-landscape-label').textContent = active ? 'Keluar' : 'Lanskap';
-        }
-        async function enterCameraLandscape() {
-            try {
-                if (cameraViewport.requestFullscreen) await cameraViewport.requestFullscreen();
-                else cameraViewport.classList.add('is-fullscreen');
-            } catch (_) {
-                cameraViewport.classList.add('is-fullscreen');
-            }
-            let locked = false;
-            if (screen.orientation && typeof screen.orientation.lock === 'function') {
-                try { await screen.orientation.lock('landscape'); locked = true; } catch (_) {}
-            }
-            if (!locked) showToast('Putar HP ke posisi mendatar (aktifkan rotasi otomatis).', 'info');
-            syncCameraLandscapeUI();
-        }
-        async function exitCameraLandscape() {
-            try {
-                if (document.fullscreenElement === cameraViewport) await document.exitFullscreen();
-            } catch (_) {}
-            cameraViewport.classList.remove('is-fullscreen');
-            if (screen.orientation && typeof screen.orientation.unlock === 'function') {
-                try { screen.orientation.unlock(); } catch (_) {}
-            }
-            syncCameraLandscapeUI();
-        }
-        document.getElementById('cam-landscape-btn').addEventListener('click', () => {
-            if (isCameraLandscapeActive()) exitCameraLandscape();
-            else enterCameraLandscape();
-        });
-        document.getElementById('cam-fs-exit-btn').addEventListener('click', exitCameraLandscape);
-        document.getElementById('cam-fs-torch-btn').addEventListener('click', async () => {
-            const res = await detectAndSetTorch(!localTorchEnabled);
-            broadcastToViewers({ type: 'torch-state', ...res });
-        });
-
-        /* Ring Buffer & Motion Detection */
-        function startRingBufferRecorder() {
-            if (!localStream || !window.MediaRecorder) return;
-            const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp8') ? 'video/webm;codecs=vp8' : 'video/webm';
-            ringRecorder = new MediaRecorder(localStream, { mimeType: mime });
-            ringRecorder.ondataavailable = (e) => {
-                if (!e.data || e.data.size === 0) return;
-                const preSec = parseInt(localStorage.getItem(KEYS.PRE_SEC) || '5', 10);
-                ringChunks.push({ ts: Date.now(), blob: e.data });
-                const cutoff = Date.now() - preSec * 1000;
-                ringChunks = ringChunks.filter((c) => c.ts >= cutoff);
-                document.getElementById('ring-chunks-info').textContent = `Ring: ${ringChunks.length} potongan`;
-                if (isEventRecording) activeEventChunks.push(e.data);
-            };
-            ringRecorder.start(1000);
-        }
-
-        function triggerEventRecording() {
-            const postSec = parseInt(localStorage.getItem(KEYS.POST_SEC) || '10', 10);
-            if (!isEventRecording) {
-                isEventRecording = true;
-                eventStartTime = Date.now();
-                activeEventChunks = ringChunks.map((c) => c.blob);
-                document.getElementById('cam-rec-indicator').classList.remove('hidden');
-                addEventLog(`Gerakan terdeteksi! Pre-buffer ${activeEventChunks.length}d.`);
-            }
-            if (postRecordTimer) clearTimeout(postRecordTimer);
-            postRecordTimer = setTimeout(async () => {
-                isEventRecording = false;
-                document.getElementById('cam-rec-indicator').classList.add('hidden');
-                if (!activeEventChunks.length) return;
-                const blob = new Blob(activeEventChunks, { type: 'video/webm' });
-                activeEventChunks = [];
-                const fileName = `EVENT_A07_${new Date().toISOString().replace(/[:.]/g, '-')}.webm`;
-                await saveBlobLocally(blob, fileName);
-                await enqueueDriveUpload(blob, fileName, 'video/webm');
-                addEventLog(`Tersimpan: ${fileName}`);
-            }, postSec * 1000);
-        }
-
-        function startMotionDetection() {
-            const vid = document.getElementById('local-video');
-            const mCanvas = document.getElementById('motion-canvas');
-            const mCtx = mCanvas.getContext('2d', { willReadFrequently: true });
-            const bar = document.getElementById('motion-meter-bar');
-            const scoreText = document.getElementById('motion-score-text');
-            const fsBadge = document.getElementById('cam-fs-motion-badge');
-
-            if (motionInterval) clearInterval(motionInterval);
-            motionInterval = setInterval(() => {
-                if (isEventRecording) {
-                    const sec = Math.floor((Date.now() - eventStartTime) / 1000);
-                    document.getElementById('cam-rec-timer').textContent =
-                        `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
-                }
-                if (!localStream || vid.readyState < 2) return;
-                mCtx.drawImage(vid, 0, 0, mCanvas.width, mCanvas.height);
-                const data = mCtx.getImageData(0, 0, mCanvas.width, mCanvas.height).data;
-                const gray = new Uint8Array(mCanvas.width * mCanvas.height);
-                for (let i = 0, j = 0; i < data.length; i += 4, j++) {
-                    gray[j] = (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114) | 0;
-                }
-                if (prevGrayFrame) {
-                    let changed = 0;
-                    for (let k = 0; k < gray.length; k++) {
-                        if (Math.abs(gray[k] - prevGrayFrame[k]) > 28) changed++;
-                    }
-                    const pct = Math.min(100, Math.round((changed / gray.length) * 100 * 2.5));
-                    bar.style.width = `${pct}%`;
-                    scoreText.textContent = `${pct}%`;
-                    fsBadge.textContent = `Gerak: ${pct}%`;
-                    const thresh = parseInt(document.getElementById('sensitivity-slider').value, 10);
-                    if (document.getElementById('motion-toggle').checked && pct >= thresh) {
-                        triggerEventRecording();
-                    }
-                }
-                prevGrayFrame = gray;
-            }, 350);
-        }
-
-        document.getElementById('sensitivity-slider').addEventListener('input', (e) => {
-            document.getElementById('sensitivity-label').textContent = `${e.target.value}%`;
-            localStorage.setItem(KEYS.SENSITIVITY, e.target.value);
-        });
-
-        document.getElementById('cam-record-btn').addEventListener('click', () => {
-            if (!localStream) return;
-            if (!isManualRec) {
-                const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp8') ? 'video/webm;codecs=vp8' : 'video/webm';
-                manualChunks = [];
-                manualRecorder = new MediaRecorder(localStream, { mimeType: mime });
-                manualRecorder.ondataavailable = (e) => { if (e.data.size) manualChunks.push(e.data); };
-                manualRecorder.onstop = async () => {
-                    const blob = new Blob(manualChunks, { type: 'video/webm' });
-                    const name = `SEG_A07_${new Date().toISOString().replace(/[:.]/g, '-')}.webm`;
-                    await saveBlobLocally(blob, name);
-                    await enqueueDriveUpload(blob, name, 'video/webm');
-                    addEventLog(`Segmen tersimpan: ${name}`);
-                };
-                manualRecorder.start();
-                isManualRec = true;
-                document.getElementById('cam-record-btn').textContent = 'Stop Segmen';
-            } else {
-                manualRecorder.stop();
-                isManualRec = false;
-                document.getElementById('cam-record-btn').textContent = 'Rekam Segmen';
-            }
-        });
-
-        /* ==============================================================
-           4. MODE VIEWER (Stream Fix + request-stream + Autoplay + PTZ)
-        ============================================================== */
-        let viewerPeer = null, viewerDataConn = null, currentCall = null;
-        let streamReceived = false, retryStreamTimer = null;
-        let isController = false, remoteTorchOn = false;
-
-        function attachRemoteStream(remoteStream) {
-            streamReceived = true;
-            if (retryStreamTimer) { clearTimeout(retryStreamTimer); retryStreamTimer = null; }
-            remoteVideo.srcObject = remoteStream;
-            remoteVideo.muted = true;
-            remoteVideo.playsInline = true;
-            document.getElementById('viewer-empty-overlay').classList.add('hidden');
-            document.getElementById('stream-state-badge').textContent = 'Stream: Live';
-            setConnStatus('LIVE');
-
-            const playPromise = remoteVideo.play();
-            if (playPromise && typeof playPromise.catch === 'function') {
-                playPromise.then(() => {
-                    document.getElementById('tap-to-play-overlay').classList.add('hidden');
-                }).catch(() => {
-                    document.getElementById('tap-to-play-overlay').classList.remove('hidden');
-                });
-            }
-        }
-
-        remoteVideo.addEventListener('loadedmetadata', () => {
-            document.getElementById('video-dims-badge').textContent = `${remoteVideo.videoWidth}x${remoteVideo.videoHeight}`;
-        });
-        remoteVideo.addEventListener('resize', () => {
-            if (remoteVideo.videoWidth > 0) {
-                document.getElementById('video-dims-badge').textContent = `${remoteVideo.videoWidth}x${remoteVideo.videoHeight}`;
-            }
-        });
-
-        document.getElementById('tap-to-play-overlay').addEventListener('click', () => {
-            remoteVideo.muted = true;
-            remoteVideo.playsInline = true;
-            remoteVideo.play().then(() => {
-                document.getElementById('tap-to-play-overlay').classList.add('hidden');
-            }).catch(() => showToast('Gagal memutar video.', 'error'));
-        });
-
-        function updateViewerRoleUI(role, showClaim = false) {
-            isController = role === 'controller';
-            const badge = document.getElementById('viewer-role-badge');
-            const claimBtn = document.getElementById('claim-control-btn');
-            const torchBtn = document.getElementById('remote-torch-btn');
-            const fsTorchBtn = document.getElementById('fs-torch-btn');
-
-            if (isController) {
-                badge.textContent = 'CONTROLLER';
-                badge.className = 'px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold';
-                claimBtn.classList.add('hidden');
-            } else {
-                badge.textContent = 'VIEW-ONLY';
-                badge.className = 'px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold';
-                claimBtn.classList.toggle('hidden', !showClaim);
-            }
-            torchBtn.disabled = !isController;
-            fsTorchBtn.disabled = !isController;
-            torchBtn.classList.toggle('opacity-40', !isController);
-            torchBtn.classList.toggle('cursor-not-allowed', !isController);
-            fsTorchBtn.classList.toggle('opacity-40', !isController);
-        }
-
-        function setRemoteTorchUI(state) {
-            const on = state === 'on';
-            remoteTorchOn = on;
-            const txt = state === 'unsupported' ? 'Lampu: N/A' : (on ? 'Lampu: ON' : 'Lampu: OFF');
-            document.getElementById('remote-torch-status').textContent = txt;
-            document.getElementById('remote-torch-label').textContent = txt;
-            document.getElementById('fs-torch-btn').textContent = txt;
-        }
-
-        function sendTorch(enabled) {
-            if (!viewerDataConn || !viewerDataConn.open) return showToast('Belum terhubung ke kamera.', 'error');
-            if (!isController) return showToast('Mode View-Only: bukan controller aktif.', 'error');
-            viewerDataConn.send({ type: 'torch', enabled: Boolean(enabled) });
-        }
-        document.getElementById('remote-torch-btn').addEventListener('click', () => sendTorch(!remoteTorchOn));
-        document.getElementById('fs-torch-btn').addEventListener('click', () => sendTorch(!remoteTorchOn));
-
-        document.getElementById('claim-control-btn').addEventListener('click', () => {
-            if (viewerDataConn && viewerDataConn.open) viewerDataConn.send({ type: 'claim-control' });
-        });
-
-        document.getElementById('request-stream-btn').addEventListener('click', () => {
-            if (viewerDataConn && viewerDataConn.open) {
-                viewerDataConn.send({ type: 'request-stream' });
-                document.getElementById('stream-state-badge').textContent = 'Stream: Meminta ulang...';
-            } else {
-                showToast('Hubungkan ke ID Kamera terlebih dahulu.', 'error');
-            }
-        });
-
-        function handleIncomingCall(call) {
-            currentCall = call;
-            call.answer();
-            call.on('stream', attachRemoteStream);
-        }
-
-        document.getElementById('connect-cam-btn').addEventListener('click', () => {
-            const targetId = targetPeerInput.value.trim();
-            if (!targetId) return showToast('Masukkan ID Kamera.', 'error');
-            localStorage.setItem(KEYS.TARGET_PEER_ID, targetId);
-            streamReceived = false;
-            setConnStatus('CONNECTING');
-            document.getElementById('stream-state-badge').textContent = 'Stream: Menghubungkan...';
-
-            if (viewerPeer && !viewerPeer.destroyed) viewerPeer.destroy();
-            viewerPeer = new Peer(undefined, PEER_CONFIG);
-
-            // Terima panggilan balik dari kamera (request-stream)
-            viewerPeer.on('call', handleIncomingCall);
-
-            viewerPeer.on('open', () => {
-                viewerDataConn = viewerPeer.connect(targetId, { reliable: true });
-                viewerDataConn.on('open', () => {
-                    document.getElementById('connect-cam-btn').classList.add('hidden');
-                    document.getElementById('disconnect-cam-btn').classList.remove('hidden');
-
-                    // Panggilan awal ke kamera
-                    const dummy = document.createElement('canvas');
-                    dummy.width = 16; dummy.height = 16;
-                    currentCall = viewerPeer.call(targetId, dummy.captureStream(1));
-                    if (currentCall) currentCall.on('stream', attachRemoteStream);
-
-                    // Perbaikan wajib: jika remoteStream belum masuk dalam 2 detik, kirim request-stream
-                    if (retryStreamTimer) clearTimeout(retryStreamTimer);
-                    retryStreamTimer = setTimeout(() => {
-                        if (!streamReceived && viewerDataConn && viewerDataConn.open) {
-                            document.getElementById('stream-state-badge').textContent = 'Stream: Request ulang...';
-                            viewerDataConn.send({ type: 'request-stream' });
-                        }
-                    }, 2000);
-                });
-
-                viewerDataConn.on('data', (payload) => {
-                    if (!payload || typeof payload !== 'object') return;
-                    if (payload.type === 'role') {
-                        const isCtrl = payload.role === 'controller';
-                        updateViewerRoleUI(isCtrl ? 'controller' : 'viewer', !isCtrl);
-                    } else if (payload.type === 'controller-released') {
-                        updateViewerRoleUI('viewer', true);
-                        showToast('Slot controller kosong! Bisa ambil alih.', 'info');
-                    } else if (payload.type === 'control-denied') {
-                        showToast(payload.reason || 'Akses ditolak.', 'error');
-                    } else if (payload.type === 'torch-state') {
-                        setRemoteTorchUI(payload.state);
-                    } else if (payload.type === 'stream-unavailable') {
-                        document.getElementById('stream-state-badge').textContent = 'Stream: Kamera belum aktif';
-                        showToast('Aktifkan kamera di Galaxy A07 terlebih dahulu.', 'error');
-                    }
-                });
-            });
-
-            viewerPeer.on('error', () => {
-                setConnStatus('OFFLINE');
-                document.getElementById('stream-state-badge').textContent = 'Stream: Gagal koneksi';
-                showToast('Gagal terhubung ke ID Kamera.', 'error');
-            });
-        });
-
-        function disconnectViewer() {
-            if (retryStreamTimer) clearTimeout(retryStreamTimer);
-            if (currentCall) { currentCall.close(); currentCall = null; }
-            if (viewerDataConn) { viewerDataConn.close(); viewerDataConn = null; }
-            if (viewerPeer && !viewerPeer.destroyed) { viewerPeer.destroy(); viewerPeer = null; }
-            remoteVideo.srcObject = null;
-            streamReceived = false;
-            document.getElementById('video-dims-badge').textContent = '0x0';
-            document.getElementById('stream-state-badge').textContent = 'Stream: Standby';
-            document.getElementById('viewer-empty-overlay').classList.remove('hidden');
-            document.getElementById('tap-to-play-overlay').classList.add('hidden');
-            document.getElementById('connect-cam-btn').classList.remove('hidden');
-            document.getElementById('disconnect-cam-btn').classList.add('hidden');
-            updateViewerRoleUI('viewer', false);
-            setConnStatus('OFFLINE');
-        }
-        document.getElementById('disconnect-cam-btn').addEventListener('click', disconnectViewer);
-
-        /* Digital PTZ */
-        let zoom = 1.0, panX = 0, panY = 0;
-        function applyPTZTransform() {
-            const r = viewerViewport.getBoundingClientRect();
-            const maxX = (r.width * (zoom - 1)) / 2;
-            const maxY = (r.height * (zoom - 1)) / 2;
-            panX = Math.max(-maxX, Math.min(maxX, panX));
-            panY = Math.max(-maxY, Math.min(maxY, panY));
-            remoteVideo.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
-            document.getElementById('zoom-slider').value = zoom;
-            document.getElementById('zoom-value').textContent = `${zoom.toFixed(1)}x`;
-            document.getElementById('ptz-badge').textContent = `Zoom ${zoom.toFixed(1)}x | X:${Math.round(panX)} Y:${Math.round(panY)}`;
-        }
-        function setZoom(v) { zoom = Math.max(1, Math.min(4, parseFloat(v))); if (zoom === 1) { panX = 0; panY = 0; } applyPTZTransform(); }
-        function adjustZoom(d) { setZoom(zoom + d); }
-        function panStep(dx, dy) { if (zoom > 1) { panX += dx; panY += dy; applyPTZTransform(); } }
-        function resetPTZ() { zoom = 1; panX = 0; panY = 0; applyPTZTransform(); }
-        document.getElementById('zoom-slider').addEventListener('input', (e) => setZoom(e.target.value));
-
-        /* Fullscreen Viewer + Auto-Hide HUD */
-        let fsHudTimer = null;
-        function isViewerFullscreenActive() {
-            return Boolean(document.fullscreenElement === viewerViewport || viewerViewport.classList.contains('is-fullscreen'));
-        }
-        function showFsHudTemporarily() {
-            const topHud = document.getElementById('fs-top-hud');
-            const floatHud = document.getElementById('fs-floating-hud');
-            topHud.classList.replace('hud-hidden', 'hud-visible');
-            floatHud.classList.replace('hud-hidden', 'hud-visible');
-            if (fsHudTimer) clearTimeout(fsHudTimer);
-            if (isViewerFullscreenActive()) {
-                fsHudTimer = setTimeout(() => {
-                    topHud.classList.replace('hud-visible', 'hud-hidden');
-                    floatHud.classList.replace('hud-visible', 'hud-hidden');
-                }, 3200);
-            }
-        }
-        function syncViewerFullscreenUI() {
-            const active = isViewerFullscreenActive();
-            document.getElementById('app-header').classList.toggle('hidden', active);
-            document.getElementById('viewer-footer').classList.toggle('hidden', active);
-            document.getElementById('fs-floating-hud').classList.toggle('hidden', !active);
-            document.getElementById('fs-btn-label').textContent = active ? 'Keluar' : 'Layar Penuh';
-            if (active) showFsHudTemporarily();
-        }
-        async function enterViewerFullscreen() {
-            try {
-                if (viewerViewport.requestFullscreen) await viewerViewport.requestFullscreen();
-                else viewerViewport.classList.add('is-fullscreen');
-            } catch (_) {
-                viewerViewport.classList.add('is-fullscreen');
-            }
-            if (screen.orientation && typeof screen.orientation.lock === 'function') {
-                try { await screen.orientation.lock('landscape'); } catch (_) {}
-            }
-            syncViewerFullscreenUI();
-        }
-        async function exitViewerFullscreen() {
-            try {
-                if (document.fullscreenElement === viewerViewport) await document.exitFullscreen();
-            } catch (_) {}
-            viewerViewport.classList.remove('is-fullscreen');
-            if (screen.orientation && typeof screen.orientation.unlock === 'function') {
-                try { screen.orientation.unlock(); } catch (_) {}
-            }
-            syncViewerFullscreenUI();
-        }
-        document.getElementById('fullscreen-toggle-btn').addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (isViewerFullscreenActive()) exitViewerFullscreen();
-            else enterViewerFullscreen();
-        });
-        document.getElementById('fs-exit-btn').addEventListener('click', (e) => { e.stopPropagation(); exitViewerFullscreen(); });
-        viewerViewport.addEventListener('click', () => { if (isViewerFullscreenActive()) showFsHudTemporarily(); });
-        document.addEventListener('fullscreenchange', () => { syncViewerFullscreenUI(); syncCameraLandscapeUI(); });
-
-        /* Snapshot Viewer */
-        function takeSnapshot() {
-            if (!remoteVideo.videoWidth) return showToast('Belum ada gambar video untuk disnapshot.', 'error');
-            const c = document.createElement('canvas');
-            c.width = remoteVideo.videoWidth;
-            c.height = remoteVideo.videoHeight;
-            c.getContext('2d').drawImage(remoteVideo, 0, 0);
-            c.toBlob(async (blob) => {
-                if (!blob) return;
-                const name = `SNAP_A07_${new Date().toISOString().replace(/[:.]/g, '-')}.jpg`;
-                await saveBlobLocally(blob, name);
-                await enqueueDriveUpload(blob, name, 'image/jpeg');
-                showToast('Snapshot disimpan.', 'success');
-            }, 'image/jpeg', 0.9);
-        }
-        document.getElementById('snapshot-btn').addEventListener('click', takeSnapshot);
-        document.getElementById('fs-snap-btn').addEventListener('click', (e) => { e.stopPropagation(); takeSnapshot(); });
-
-        /* ==============================================================
-           5. PENGATURAN & FALLBACK PENYIMPANAN ANDROID
-        ============================================================== */
-        const settingsModal = document.getElementById('settings-modal');
-        document.getElementById('open-settings-btn').addEventListener('click', () => {
-            document.getElementById('pre-record-select').value = localStorage.getItem(KEYS.PRE_SEC) || '5';
-            document.getElementById('post-record-select').value = localStorage.getItem(KEYS.POST_SEC) || '10';
-            document.getElementById('gas-url-input').value = localStorage.getItem(KEYS.GAS_URL) || '';
-            document.getElementById('gas-token-input').value = localStorage.getItem(KEYS.GAS_TOKEN) || '';
-            document.getElementById('custom-pin-input').value = getSavedPin();
-            settingsModal.classList.remove('hidden');
-        });
-        document.getElementById('close-settings-btn').addEventListener('click', () => settingsModal.classList.add('hidden'));
-
-        function setStorageFallback(msg) {
-            selectedDirHandle = null;
-            document.getElementById('storage-status').textContent = msg;
-            showToast(msg, 'info');
-        }
-
-        document.getElementById('pick-folder-btn').addEventListener('click', async () => {
-            if (window.top !== window.self) {
-                setStorageFallback('Mode iframe: memakai Download + IndexedDB.');
-                return;
-            }
-            if (typeof window.showDirectoryPicker !== 'function') {
-                setStorageFallback('Browser Android tidak mendukung pilih folder; memakai Download + IndexedDB.');
-                return;
-            }
-            try {
-                selectedDirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
-                document.getElementById('storage-status').textContent = `Folder aktif: ${selectedDirHandle.name}`;
-                showToast(`Folder dipilih: ${selectedDirHandle.name}`, 'success');
-            } catch (err) {
-                if (err?.name === 'AbortError') {
-                    document.getElementById('storage-status').textContent = 'Pemilihan folder dibatalkan.';
-                } else {
-                    setStorageFallback('Akses folder ditolak; beralih ke Download + IndexedDB.');
-                }
-            }
-        });
-
-        document.getElementById('copy-gas-btn').addEventListener('click', () => {
-            copyTextFallback(GAS_CODE_TEMPLATE);
-            showToast('Kode Code.gs disalin!', 'success');
-        });
-        document.getElementById('modal-retry-btn').addEventListener('click', () => {
-            flushDriveQueue();
-            showToast('Memproses antrean upload IndexedDB...', 'info');
-        });
-
-        document.getElementById('save-settings-btn').addEventListener('click', () => {
-            const pin = document.getElementById('custom-pin-input').value.trim();
-            if (pin && !/^\d{6}$/.test(pin)) return showToast('PIN harus 6 digit angka.', 'error');
-            if (pin) localStorage.setItem(KEYS.PIN, pin);
-            localStorage.setItem(KEYS.PRE_SEC, document.getElementById('pre-record-select').value);
-            localStorage.setItem(KEYS.POST_SEC, document.getElementById('post-record-select').value);
-            localStorage.setItem(KEYS.GAS_URL, document.getElementById('gas-url-input').value.trim());
-            localStorage.setItem(KEYS.GAS_TOKEN, document.getElementById('gas-token-input').value.trim());
-            settingsModal.classList.add('hidden');
-            showToast('Pengaturan tersimpan.', 'success');
-            flushDriveQueue();
-        });
-
-        window.onload = async () => {
-            await openQueueDB();
-            await updateQueueBadge();
-            updateNetworkBadge();
-            targetPeerInput.value = localStorage.getItem(KEYS.TARGET_PEER_ID) || '';
-            document.getElementById('my-peer-id').textContent = getOrCreateMyPeerId();
-            const sens = localStorage.getItem(KEYS.SENSITIVITY) || '18';
-            document.getElementById('sensitivity-slider').value = sens;
-            document.getElementById('sensitivity-label').textContent = `${sens}%`;
+    .glass-card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(51, 65, 85, 0.65);
+      backdrop-filter: blur(12px);
+    }
+    /* Hide scrollbar cleanly */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Fullscreen Viewer HUD fade */
+    #viewerStage:fullscreen #viewerHud,
+    #viewerStage:-webkit-full-screen #viewerHud {
+      transition: opacity 0.35s ease;
+    }
+    #viewerStage.hud-hidden #viewerHud {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #viewerStage.hud-hidden {
+      cursor: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container (Menggantikan alert/confirm) -->
+  <div id="toastBox" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
+
+  <!-- =========================================================
+       1. LAYAR KUNCI PIN 6 DIGIT
+       ========================================================= -->
+  <div id="pinScreen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/95 backdrop-blur-md">
+    <div class="glass-card w-full max-w-sm rounded-3xl p-6 shadow-2xl border border-slate-700/70">
+      <div class="flex flex-col items-center text-center mb-5">
+        <div class="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center mb-3">
+          <svg class="w-7 h-7 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+        </div>
+        <h1 class="text-xl font-extrabold tracking-tight text-white">CZ-CAM Security</h1>
+        <p class="text-xs text-slate-400 mt-1">Masukkan PIN 6 digit (Default: <span class="font-mono text-emerald-300">123456</span>)</p>
+      </div>
+
+      <form id="pinForm" class="space-y-4" autocomplete="off">
+        <div>
+          <!-- Input PIN bebas blokir: tanpa disabled/readonly -->
+          <input
+            id="pinInput"
+            type="password"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            maxlength="6"
+            placeholder="••••••"
+            aria-label="PIN 6 Digit"
+            class="w-full text-center text-2xl font-mono tracking-[0.5em] py-3.5 px-4 rounded-2xl bg-slate-900 border border-slate-600 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/30 text-white outline-none transition pointer-events-auto"
+          />
+          <p id="pinError" class="text-xs text-rose-400 text-center mt-2 min-h-[16px]"></p>
+        </div>
+
+        <button
+          id="pinSubmitBtn"
+          type="submit"
+          class="w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-bold text-sm transition shadow-lg shadow-emerald-500/20"
+        >
+          Masuk
+        </button>
+      </form>
+
+      <!-- Keypad Cadangan 0-9, Backspace, Hapus -->
+      <div class="grid grid-cols-3 gap-2.5 mt-5" id="pinKeypad">
+        <button type="button" data-key="1" class="pin-key py-3.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-lg font-bold text-white border border-slate-700/70 transition">1</button>
+        <button type="button" data-key="2" class="pin-key py-3.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-lg font-bold text-white border border-slate-700/70 transition">2</button>
+        <button type="button" data-key="3" class="pin-key py-3.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-lg font-bold text-white border border-slate-700/70 transition">3</button>
+        <button type="button" data-key="4" class="pin-key py-3.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-lg font-bold text-white border border-slate-700/70 transition">4</button>
+        <button type="button" data-key="5" class="pin-key py-3.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-lg font-bold text-white border border-slate-700/70 transition">5</button>
+        <button type="button" data-key="6" class="pin-key py-3.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-lg font-bold text-white border border-slate-700/70 transition">6</button>
+        <button type="button" data-key="7" class="pin-key py-3.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-lg font-bold text-white border border-slate-700/70 transition">7</button>
+        <button type="button" data-key="8" class="pin-key py-3.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-lg font-bold text-white border border-slate-700/70 transition">8</button>
+        <button type="button" data-key="9" class="pin-key py-3.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-lg font-bold text-white border border-slate-700/70 transition">9</button>
+        <button type="button" data-action="clear" class="pin-key py-3.5 rounded-2xl bg-rose-500/15 hover:bg-rose-500/25 active:scale-95 text-xs font-bold text-rose-300 border border-rose-500/30 transition">Hapus</button>
+        <button type="button" data-key="0" class="pin-key py-3.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-lg font-bold text-white border border-slate-700/70 transition">0</button>
+        <button type="button" data-action="back" class="pin-key py-3.5 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 active:scale-95 text-sm font-bold text-amber-300 border border-amber-500/30 transition">⌫</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       2. APLIKASI UTAMA (HEADER + MODE SELECTOR + KONTEN)
+       ========================================================= -->
+  <div id="appShell" class="hidden flex-1 flex flex-col max-w-5xl w-full mx-auto px-3 sm:px-5 py-3 sm:py-5 gap-4">
+
+    <!-- Header -->
+    <header class="glass-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center">
+          <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white leading-tight">CZ-CAM</h1>
+          <p class="text-[11px] text-slate-400">Galaxy A07 CCTV • WebRTC PeerJS</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="wakeBadge" class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-slate-800 text-slate-400 border border-slate-700">Wake: OFF</span>
+        <button id="openPinChangeBtn" type="button" class="text-xs px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">Ganti PIN</button>
+        <button id="lockAppBtn" type="button" class="text-xs px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition">Kunci</button>
+      </div>
+    </header>
+
+    <!-- Tab Mode -->
+    <div class="grid grid-cols-2 gap-2.5">
+      <button id="tabCamera" type="button" class="py-3 px-4 rounded-2xl font-bold text-sm transition border bg-emerald-500 text-slate-950 border-emerald-400 shadow-lg shadow-emerald-500/15">
+        📷 Mode Kamera (A07)
+      </button>
+      <button id="tabViewer" type="button" class="py-3 px-4 rounded-2xl font-bold text-sm transition border bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800">
+        📱 Mode Viewer
+      </button>
+    </div>
+
+    <!-- =========================================================
+         3. PANEL MODE KAMERA (SAMSUNG GALAXY A07)
+         ========================================================= -->
+    <section id="cameraPanel" class="flex flex-col gap-4">
+
+      <!-- Peer ID & Status Controller -->
+      <div class="glass-card rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">ID Kamera</span>
+            <span id="camPeerStatus" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">Offline</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <code id="camPeerIdText" class="text-sm sm:text-base font-mono font-bold text-emerald-300 bg-slate-950 px-3 py-1.5 rounded-xl border border-slate-700 break-all">Menyiapkan...</code>
+            <button id="copyPeerIdBtn" type="button" class="shrink-0 px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition">
+              Salin ID
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="camViewerCountBadge" class="text-xs font-mono px-2.5 py-1.5 rounded-xl bg-slate-900 text-slate-300 border border-slate-700">Viewer: 0</span>
+          <span id="camControllerBadge" class="text-xs font-mono px-2.5 py-1.5 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-500/30">Controller: Kosong</span>
+          <button id="releaseControllerBtn" type="button" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-bold transition">
+            Lepas Controller
+          </button>
+        </div>
+      </div>
+
+      <!-- Pratinjau Kamera Lokal -->
+      <div id="camStage" class="relative w-full aspect-video bg-black rounded-3xl overflow-hidden border border-slate-800 shadow-2xl">
+        <video id="localVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+        <div id="camPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/90 text-slate-400 p-4 text-center">
+          <svg class="w-12 h-12 mb-2 text-slate-600" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+          <p class="text-sm font-semibold text-slate-300">Kamera Standby</p>
+          <p class="text-xs text-slate-500 mt-1">Tekan <b>Aktifkan Kamera</b> atau mulai dari Viewer (jika izin sudah diberikan).</p>
+        </div>
+
+        <!-- Overlay Status di Layar Kamera -->
+        <div class="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
+          <div class="flex items-center gap-2">
+            <span id="camLiveBadge" class="text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-900/80 text-slate-300 border border-slate-700">STANDBY</span>
+            <span id="camRecBadge" class="hidden text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-rose-600 text-white animate-pulse">● REC</span>
+          </div>
+          <span id="camMotionBadge" class="hidden text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950">GERAKAN!</span>
+        </div>
+      </div>
+
+      <!-- Tombol Kontrol Cepat Kamera -->
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+        <button id="startCamBtn" type="button" class="py-3 px-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-bold text-xs sm:text-sm transition">
+          Aktifkan Kamera
+        </button>
+        <button id="stopCamBtn" type="button" class="py-3 px-3 rounded-2xl bg-rose-600 hover:bg-rose-500 active:scale-95 text-white font-bold text-xs sm:text-sm transition">
+          Stop Kamera
+        </button>
+        <button id="localTorchBtn" type="button" class="py-3 px-3 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 active:scale-95 text-amber-300 border border-amber-500/40 font-bold text-xs sm:text-sm transition">
+          Torch: OFF
+        </button>
+        <button id="camLandscapeBtn" type="button" class="py-3 px-3 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 active:scale-95 text-sky-300 border border-sky-500/40 font-bold text-xs sm:text-sm transition">
+          Lanskap Penuh
+        </button>
+        <button id="camRecordBtn" type="button" disabled class="col-span-2 sm:col-span-1 py-3 px-3 rounded-2xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-white border border-slate-700 font-bold text-xs sm:text-sm transition">
+          Rekam Manual
+        </button>
+      </div>
+
+      <!-- Penyimpanan Lokal / Android Fallback & Google Drive (Code.gs) -->
+      <div class="glass-card rounded-2xl p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-xs sm:text-sm font-bold text-emerald-400 uppercase tracking-wider">Penyimpanan, Ring Buffer & Google Drive</h2>
+          <span id="driveQueueBadge" class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">Antrean Drive: 0</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="bg-slate-950/70 rounded-2xl p-3 border border-slate-800 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-slate-300">Folder Lokal / SD Card</span>
+              <button id="pickFolderBtn" type="button" class="px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 text-xs font-bold transition">
+                Pilih Folder
+              </button>
+            </div>
+            <p id="storageStatus" class="text-[11px] font-mono text-slate-400 leading-relaxed">
+              Default: Fallback Download + IndexedDB (aman untuk Chrome Android).
+            </p>
+          </div>
+
+          <div class="bg-slate-950/70 rounded-2xl p-3 border border-slate-800 space-y-2">
+            <label for="gasUrlInput" class="block text-xs font-semibold text-slate-300">URL Apps Script (Code.gs)</label>
+            <div class="flex gap-2">
+              <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white outline-none focus:border-emerald-400" />
+              <button id="flushDriveBtn" type="button" class="shrink-0 px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold transition">
+                Flush
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Setelan Kamera & Motion Lokal -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-800">
+          <div>
+            <label for="camResSelect" class="block text-[11px] text-slate-400 mb-1">Resolusi</label>
+            <select id="camResSelect" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white outline-none">
+              <option value="low">480p @ 15fps</option>
+              <option value="med">720p @ 24fps</option>
+            </select>
+          </div>
+          <div>
+            <label for="camPreSelect" class="block text-[11px] text-slate-400 mb-1">Pre-Record</label>
+            <select id="camPreSelect" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white outline-none">
+              <option value="3">3 Detik</option>
+              <option value="5" selected>5 Detik</option>
+              <option value="8">8 Detik</option>
+            </select>
+          </div>
+          <div>
+            <label for="camPostSelect" class="block text-[11px] text-slate-400 mb-1">Post-Record</label>
+            <select id="camPostSelect" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white outline-none">
+              <option value="5">5 Detik</option>
+              <option value="10" selected>10 Detik</option>
+              <option value="15">15 Detik</option>
+            </select>
+          </div>
+          <div class="flex flex-col justify-center gap-1.5">
+            <label class="flex items-center gap-2 text-xs text-emerald-300 cursor-pointer">
+              <input id="camMotionToggle" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded" />
+              <span>Deteksi Gerak</span>
+            </label>
+            <div class="flex items-center gap-2">
+              <input id="camSensSlider" type="range" min="5" max="60" value="18" class="w-full accent-emerald-500" />
+              <span id="camSensLabel" class="text-[11px] font-mono text-slate-300 w-8 text-right">18%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Log Aktivitas Kamera -->
+      <div class="glass-card rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Log Aktivitas Kamera</h3>
+          <button id="clearLogBtn" type="button" class="text-[11px] text-slate-400 hover:text-white">Bersihkan</button>
+        </div>
+        <div id="eventLog" class="h-28 overflow-y-auto bg-slate-950 rounded-xl p-2.5 font-mono text-[11px] text-slate-300 space-y-1 border border-slate-800"></div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         4. PANEL MODE VIEWER
+         ========================================================= -->
+    <section id="viewerPanel" class="hidden flex-col gap-4">
+
+      <!-- Bar Koneksi Viewer -->
+      <div class="glass-card rounded-2xl p-4 flex flex-col gap-3">
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <input
+            id="targetPeerIdInput"
+            type="text"
+            placeholder="Tempel ID Kamera (contoh: czcam-xxxxxx)"
+            class="flex-1 bg-slate-950 border border-slate-700 focus:border-emerald-400 rounded-2xl px-4 py-3 text-sm font-mono text-white outline-none"
+          />
+          <div class="flex gap-2">
+            <button id="connectCamBtn" type="button" class="flex-1 sm:flex-none px-5 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-bold text-sm transition">
+              Hubungkan
+            </button>
+            <button id="disconnectCamBtn" type="button" class="hidden flex-1 sm:flex-none px-5 py-3 rounded-2xl bg-rose-600 hover:bg-rose-500 active:scale-95 text-white font-bold text-sm transition">
+              Putuskan
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="viewerConnBadge" class="font-mono px-2.5 py-1 rounded-lg bg-slate-800 text-slate-400 border border-slate-700">OFFLINE</span>
+            <span id="viewerRoleBadge" class="font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30">VIEW-ONLY</span>
+            <span id="videoDimsBadge" class="font-mono px-2.5 py-1 rounded-lg bg-slate-900 text-sky-300 border border-slate-700">0x0</span>
+          </div>
+          <button id="claimControlBtn" type="button" class="hidden px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition">
+            Ambil Alih Kontrol
+          </button>
+        </div>
+      </div>
+
+      <!-- Layar Video Viewer + Digital PTZ + Fullscreen HUD -->
+      <div id="viewerStage" class="relative w-full aspect-video bg-black rounded-3xl overflow-hidden border border-slate-800 shadow-2xl touch-none select-none">
+        <video
+          id="remoteVideo"
+          autoplay
+          playsinline
+          muted
+          class="w-full h-full object-contain origin-center transition-transform duration-100"
+        ></video>
+
+        <!-- Overlay Kosong -->
+        <div id="viewerEmptyOverlay" class="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/90 text-slate-400 p-4 text-center">
+          <p class="text-sm font-semibold text-slate-200">Menunggu Video Kamera</p>
+          <p id="streamStateBadge" class="text-xs font-mono text-slate-400 mt-1">Masukkan ID Kamera lalu tekan Hubungkan</p>
+        </div>
+
+        <!-- Overlay Autoplay Diblokir -->
+        <button id="tapToPlayOverlay" type="button" class="hidden absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/65 backdrop-blur-sm text-white">
+          <span class="px-5 py-3 rounded-2xl bg-emerald-500 text-slate-950 font-bold text-sm shadow-lg">▶ Tap untuk Putar Video</span>
+        </button>
+
+        <!-- HUD Otomatis Meredup saat Fullscreen -->
+        <div id="viewerHud" class="absolute inset-x-0 bottom-0 z-10 p-3 bg-gradient-to-t from-black/85 via-black/40 to-transparent flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <button id="ptzZoomOutBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-white border border-slate-700 text-xs font-bold">−</button>
+            <span id="ptzZoomLabel" class="text-xs font-mono px-2 text-emerald-300">1.0x</span>
+            <button id="ptzZoomInBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-white border border-slate-700 text-xs font-bold">+</button>
+            <button id="ptzResetBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-slate-300 border border-slate-700 text-[11px] font-semibold">Reset</button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="fsTorchBtn" type="button" disabled class="opacity-40 px-2.5 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-bold">Torch</button>
+            <button id="viewerFullscreenBtn" type="button" class="px-3 py-1.5 rounded-xl bg-sky-500/25 hover:bg-sky-500/35 text-sky-200 border border-sky-500/40 text-xs font-bold">Layar Penuh</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tombol Aksi Utama Viewer -->
+      <div class="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
+        <button id="btnStartCamera" type="button" disabled class="opacity-40 cursor-not-allowed py-3 px-2 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-bold text-xs sm:text-sm transition">
+          Start Kamera
+        </button>
+        <button id="btnStopCamera" type="button" disabled class="opacity-40 cursor-not-allowed py-3 px-2 rounded-2xl bg-rose-600 hover:bg-rose-500 active:scale-95 text-white font-bold text-xs sm:text-sm transition">
+          Stop Kamera
+        </button>
+        <button id="viewerMuteBtn" type="button" class="py-3 px-2 rounded-2xl bg-indigo-500/20 hover:bg-indigo-500/30 active:scale-95 text-indigo-200 border border-indigo-500/40 font-bold text-xs sm:text-sm transition">
+          Suara: MUTE
+        </button>
+        <button id="remoteTorchBtn" type="button" disabled class="opacity-40 cursor-not-allowed py-3 px-2 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 active:scale-95 text-amber-300 border border-amber-500/40 font-bold text-xs sm:text-sm transition">
+          Torch: OFF
+        </button>
+        <button id="requestStreamBtn" type="button" class="py-3 px-2 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 active:scale-95 text-sky-300 border border-sky-500/40 font-bold text-xs sm:text-sm transition">
+          Muat Ulang
+        </button>
+        <button id="snapshotBtn" type="button" class="py-3 px-2 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-white border border-slate-700 font-bold text-xs sm:text-sm transition">
+          Snapshot
+        </button>
+      </div>
+
+      <!-- Panel Pengaturan Jarak Jauh (Dasbor Viewer) -->
+      <div class="glass-card rounded-2xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-xs sm:text-sm font-bold text-emerald-400 uppercase tracking-wider">Pengaturan Jarak Jauh Kamera</h3>
+            <p id="remoteCamStatus" class="text-[11px] font-mono text-slate-400">Kamera: STANDBY | Mic: ON</p>
+          </div>
+          <span id="remoteSettingsLock" class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30">Terkunci (View-Only)</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label for="remoteResSelect" class="block text-[11px] text-slate-300 mb-1">Resolusi & FPS</label>
+            <select id="remoteResSelect" disabled class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none disabled:opacity-50">
+              <option value="low">480p @ 15fps</option>
+              <option value="med">720p @ 24fps</option>
+            </select>
+          </div>
+          <div>
+            <label for="remotePreSelect" class="block text-[11px] text-slate-300 mb-1">Pre-Record Ring Buffer</label>
+            <select id="remotePreSelect" disabled class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none disabled:opacity-50">
+              <option value="3">3 Detik</option>
+              <option value="5">5 Detik</option>
+              <option value="8">8 Detik</option>
+            </select>
+          </div>
+          <div>
+            <label for="remotePostSelect" class="block text-[11px] text-slate-300 mb-1">Post-Record Ring Buffer</label>
+            <select id="remotePostSelect" disabled class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none disabled:opacity-50">
+              <option value="5">5 Detik</option>
+              <option value="10">10 Detik</option>
+              <option value="15">15 Detik</option>
+            </select>
+          </div>
+          <div class="flex flex-col justify-center gap-1.5">
+            <label class="flex items-center gap-2 text-xs text-emerald-300 cursor-pointer">
+              <input id="remoteMotionToggle" type="checkbox" disabled class="w-4 h-4 accent-emerald-500 rounded disabled:opacity-50" />
+              <span>Deteksi Gerakan</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs text-indigo-300 cursor-pointer">
+              <input id="remoteMicToggle" type="checkbox" checked disabled class="w-4 h-4 accent-indigo-500 rounded disabled:opacity-50" />
+              <span>Mic Kamera ON/OFF</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center pt-2 border-t border-slate-800">
+          <div class="sm:col-span-2 space-y-1">
+            <div class="flex justify-between text-[11px] font-mono text-slate-300">
+              <span>Sensitivitas Gerakan</span>
+              <span id="remoteSensLabel">18%</span>
+            </div>
+            <input id="remoteSensSlider" type="range" min="5" max="60" value="18" disabled class="w-full accent-emerald-500 disabled:opacity-50" />
+          </div>
+          <div class="flex gap-2">
+            <button id="remoteRecTriggerBtn" type="button" disabled class="flex-1 py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white text-xs font-bold transition">
+              Rekam Manual
+            </button>
+            <button id="remoteFlushDriveBtn" type="button" disabled class="flex-1 py-2 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 disabled:opacity-40 text-amber-300 border border-amber-500/40 text-xs font-bold transition">
+              Flush Drive
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modal Ganti PIN (Tanpa alert/prompt) -->
+  <div id="pinModal" class="hidden fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="glass-card w-full max-w-xs rounded-3xl p-5 space-y-4">
+      <h3 class="text-base font-bold text-white">Ganti PIN 6 Digit</h3>
+      <input id="newPinInput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="PIN Baru (6 angka)" class="w-full bg-slate-950 border border-slate-700 rounded-2xl px-4 py-3 text-center font-mono text-lg tracking-[0.4em] text-white outline-none focus:border-emerald-400" />
+      <div class="flex gap-2">
+        <button id="cancelPinModalBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">Batal</button>
+        <button id="savePinModalBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-bold">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden Canvas untuk Deteksi Gerakan & Snapshot -->
+  <canvas id="motionCanvas" width="96" height="54" class="hidden"></canvas>
+
+  <script>
+    /* =====================================================================
+       KONFIGURASI & UTILITAS UMUM
+       ===================================================================== */
+    const STORAGE_KEYS = {
+      PIN: 'czcam_pin',
+      CAM_PEER_ID: 'czcam_my_peer_id',
+      TARGET_PEER_ID: 'czcam_target_peer_id',
+      RES: 'czcam_res_preset',
+      PRE: 'czcam_pre_sec',
+      POST: 'czcam_post_sec',
+      SENS: 'czcam_sensitivity',
+      MOTION: 'czcam_motion_enabled',
+      MIC: 'czcam_mic_enabled',
+      GAS_URL: 'czcam_gas_url'
+    };
+
+    const PEER_CONFIG = {
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' }
+        ]
+      }
+    };
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toastBox');
+      const el = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-800/95 text-slate-100 border-slate-600',
+        success: 'bg-emerald-950/95 text-emerald-200 border-emerald-500/60',
+        error: 'bg-rose-950/95 text-rose-200 border-rose-500/60',
+        warn: 'bg-amber-950/95 text-amber-200 border-amber-500/60'
+      };
+      el.className = `pointer-events-auto text-xs font-medium px-4 py-2.5 rounded-2xl border shadow-xl transition-all duration-300 ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    function addEventLog(text) {
+      const log = document.getElementById('eventLog');
+      if (!log) return;
+      const time = new Date().toLocaleTimeString('id-ID', { hour12: false });
+      const row = document.createElement('div');
+      row.innerHTML = `<span class="text-slate-500">[${time}]</span> ${text}`;
+      log.prepend(row);
+      while (log.children.length > 60) log.removeChild(log.lastChild);
+    }
+
+    function copyTextFallback(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        showToast('ID Kamera disalin!', 'success');
+      } catch (_) {
+        showToast('Gagal menyalin ID.', 'error');
+      }
+    }
+
+    /* =====================================================================
+       INDEXEDDB (ANTREAN GOOGLE DRIVE & DIR HANDLE)
+       ===================================================================== */
+    const DB_NAME = 'czcam_db';
+    const DB_VERSION = 1;
+    let idb = null;
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        if (idb) return resolve(idb);
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('queue')) {
+            db.createObjectStore('queue', { keyPath: 'id', autoIncrement: true });
+          }
+          if (!db.objectStoreNames.contains('meta')) {
+            db.createObjectStore('meta', { keyPath: 'key' });
+          }
         };
-    </script>
+        req.onsuccess = (e) => { idb = e.target.result; resolve(idb); };
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveQueueItem(filename, blob) {
+      try {
+        const db = await openDB();
+        await new Promise((res, rej) => {
+          const tx = db.transaction('queue', 'readwrite');
+          tx.objectStore('queue').add({ filename, blob, createdAt: Date.now() });
+          tx.oncomplete = res;
+          tx.onerror = rej;
+        });
+        await updateDriveQueueCount();
+      } catch (err) {
+        addEventLog(`Gagal menyimpan antrean IDB: ${err.message}`);
+      }
+    }
+
+    async function getAllQueueItems() {
+      const db = await openDB();
+      return new Promise((res, rej) => {
+        const tx = db.transaction('queue', 'readonly');
+        const req = tx.objectStore('queue').getAll();
+        req.onsuccess = () => res(req.result || []);
+        req.onerror = () => rej(req.error);
+      });
+    }
+
+    async function deleteQueueItem(id) {
+      const db = await openDB();
+      return new Promise((res, rej) => {
+        const tx = db.transaction('queue', 'readwrite');
+        tx.objectStore('queue').delete(id);
+        tx.oncomplete = res;
+        tx.onerror = rej;
+      });
+    }
+
+    async function updateDriveQueueCount() {
+      try {
+        const items = await getAllQueueItems();
+        const badge = document.getElementById('driveQueueBadge');
+        if (badge) badge.textContent = `Antrean Drive: ${items.length}`;
+      } catch (_) {}
+    }
+
+    async function flushDriveQueue() {
+      const gasUrl = (document.getElementById('gasUrlInput').value || localStorage.getItem(STORAGE_KEYS.GAS_URL) || '').trim();
+      if (!gasUrl) {
+        showToast('URL Apps Script (Code.gs) belum diisi.', 'warn');
+        return;
+      }
+      localStorage.setItem(STORAGE_KEYS.GAS_URL, gasUrl);
+      const items = await getAllQueueItems();
+      if (!items.length) {
+        showToast('Antrean Drive kosong.', 'info');
+        return;
+      }
+      addEventLog(`Mengunggah ${items.length} file ke Google Drive...`);
+      let sent = 0;
+      for (const item of items) {
+        try {
+          const base64 = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result).split(',')[1]);
+            reader.onerror = reject;
+            reader.readAsDataURL(item.blob);
+          });
+          const resp = await fetch(gasUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              filename: item.filename,
+              mimeType: item.blob.type || 'video/webm',
+              data: base64
+            })
+          });
+          if (resp.ok) {
+            await deleteQueueItem(item.id);
+            sent++;
+          }
+        } catch (err) {
+          addEventLog(`Retry gagal (${item.filename}): ${err.message}`);
+        }
+      }
+      await updateDriveQueueCount();
+      showToast(`Terkirim ${sent}/${items.length} ke Google Drive.`, sent > 0 ? 'success' : 'warn');
+    }
+
+    /* =====================================================================
+       WAKE LOCK API
+       ===================================================================== */
+    let wakeLockObj = null;
+    async function requestWakeLock() {
+      const badge = document.getElementById('wakeBadge');
+      if (!('wakeLock' in navigator)) {
+        badge.textContent = 'Wake: N/A';
+        return;
+      }
+      try {
+        wakeLockObj = await navigator.wakeLock.request('screen');
+        badge.textContent = 'Wake: ON';
+        badge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        wakeLockObj.addEventListener('release', () => {
+          badge.textContent = 'Wake: OFF';
+          badge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-lg bg-slate-800 text-slate-400 border border-slate-700';
+        });
+      } catch (_) {}
+    }
+
+    /* =====================================================================
+       PROTEKSI PIN 6 DIGIT (KEYBOARD + KEYPAD CADANGAN)
+       ===================================================================== */
+    function getSavedPin() {
+      return localStorage.getItem(STORAGE_KEYS.PIN) || '123456';
+    }
+
+    const pinScreen = document.getElementById('pinScreen');
+    const appShell = document.getElementById('appShell');
+    const pinInput = document.getElementById('pinInput');
+    const pinError = document.getElementById('pinError');
+
+    function unlockApp(pinValue) {
+      if (pinValue === getSavedPin()) {
+        pinError.textContent = '';
+        pinScreen.classList.add('hidden');
+        appShell.classList.remove('hidden');
+        requestWakeLock();
+        updateDriveQueueCount();
+        showToast('Akses dibuka. Selamat datang di CZ-CAM.', 'success');
+      } else {
+        pinError.textContent = 'PIN salah. Coba lagi.';
+        pinInput.value = '';
+        pinInput.focus();
+      }
+    }
+
+    pinInput.addEventListener('input', () => {
+      const cleaned = pinInput.value.replace(/\D/g, '').slice(0, 6);
+      if (pinInput.value !== cleaned) pinInput.value = cleaned;
+      pinError.textContent = '';
+      if (cleaned.length === 6) unlockApp(cleaned);
+    });
+
+    document.getElementById('pinForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      unlockApp(pinInput.value.trim());
+    });
+
+    document.getElementById('pinKeypad').addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const key = btn.dataset.key;
+      const action = btn.dataset.action;
+      if (key !== undefined && pinInput.value.length < 6) {
+        pinInput.value += key;
+        pinError.textContent = '';
+        if (pinInput.value.length === 6) unlockApp(pinInput.value);
+      } else if (action === 'back') {
+        pinInput.value = pinInput.value.slice(0, -1);
+      } else if (action === 'clear') {
+        pinInput.value = '';
+      }
+    });
+
+    document.getElementById('lockAppBtn').addEventListener('click', () => {
+      pinInput.value = '';
+      pinError.textContent = '';
+      appShell.classList.add('hidden');
+      pinScreen.classList.remove('hidden');
+      pinInput.focus();
+    });
+
+    const pinModal = document.getElementById('pinModal');
+    document.getElementById('openPinChangeBtn').addEventListener('click', () => {
+      document.getElementById('newPinInput').value = '';
+      pinModal.classList.remove('hidden');
+    });
+    document.getElementById('cancelPinModalBtn').addEventListener('click', () => pinModal.classList.add('hidden'));
+    document.getElementById('savePinModalBtn').addEventListener('click', () => {
+      const val = document.getElementById('newPinInput').value.replace(/\D/g, '');
+      if (val.length !== 6) return showToast('PIN harus tepat 6 angka.', 'error');
+      localStorage.setItem(STORAGE_KEYS.PIN, val);
+      pinModal.classList.add('hidden');
+      showToast('PIN berhasil diperbarui!', 'success');
+    });
+
+    /* =====================================================================
+       TAB NAVIGASI MODE KAMERA vs VIEWER
+       ===================================================================== */
+    const tabCamera = document.getElementById('tabCamera');
+    const tabViewer = document.getElementById('tabViewer');
+    const cameraPanel = document.getElementById('cameraPanel');
+    const viewerPanel = document.getElementById('viewerPanel');
+
+    tabCamera.addEventListener('click', () => {
+      cameraPanel.classList.remove('hidden');
+      viewerPanel.classList.add('hidden');
+      viewerPanel.classList.remove('flex');
+      tabCamera.className = 'py-3 px-4 rounded-2xl font-bold text-sm transition border bg-emerald-500 text-slate-950 border-emerald-400 shadow-lg shadow-emerald-500/15';
+      tabViewer.className = 'py-3 px-4 rounded-2xl font-bold text-sm transition border bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800';
+      initCameraPeer();
+    });
+
+    tabViewer.addEventListener('click', () => {
+      viewerPanel.classList.remove('hidden');
+      viewerPanel.classList.add('flex');
+      cameraPanel.classList.add('hidden');
+      tabViewer.className = 'py-3 px-4 rounded-2xl font-bold text-sm transition border bg-emerald-500 text-slate-950 border-emerald-400 shadow-lg shadow-emerald-500/15';
+      tabCamera.className = 'py-3 px-4 rounded-2xl font-bold text-sm transition border bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800';
+    });
+
+    /* =====================================================================
+       MODE KAMERA (GALAXY A07)
+       ===================================================================== */
+    let camPeer = null;
+    let localStream = null;
+    let isCameraRunning = false;
+    let isSwitchingCamera = false;
+    let controllerPeerId = null;
+    const activeDataConns = new Map();
+    const activeViewerCalls = new Map();
+
+    let localTorchSupported = false;
+    let localTorchEnabled = false;
+    let dirHandle = null;
+
+    let ringRecorder = null, ringChunks = [], activeEventChunks = [];
+    let isEventRecording = false, postRecordTimer = null;
+    let motionInterval = null, prevGray = null;
+    let manualRecorder = null, manualChunks = [], isManualRec = false;
+
+    function hasLiveVideoTrack(stream) {
+      if (!stream) return false;
+      const tracks = stream.getVideoTracks();
+      return tracks.length > 0 && tracks[0].readyState === 'live';
+    }
+
+    function getCameraSettingsSnapshot() {
+      const audioTrack = localStream && localStream.getAudioTracks()[0];
+      const micEnabled = audioTrack ? audioTrack.enabled : (localStorage.getItem(STORAGE_KEYS.MIC) !== 'false');
+      return {
+        resPreset: localStorage.getItem(STORAGE_KEYS.RES) || document.getElementById('camResSelect').value || 'low',
+        preSec: parseInt(localStorage.getItem(STORAGE_KEYS.PRE) || '5', 10),
+        postSec: parseInt(localStorage.getItem(STORAGE_KEYS.POST) || '10', 10),
+        sensitivity: parseInt(localStorage.getItem(STORAGE_KEYS.SENS) || '18', 10),
+        motionEnabled: Boolean(document.getElementById('camMotionToggle').checked),
+        micEnabled,
+        torchState: !localTorchSupported ? 'unsupported' : (localTorchEnabled ? 'on' : 'off'),
+        isRecording: Boolean(isManualRec || isEventRecording)
+      };
+    }
+
+    function broadcastToViewers(msg) {
+      activeDataConns.forEach((conn) => {
+        if (conn && conn.open) {
+          try { conn.send(msg); } catch (_) {}
+        }
+      });
+    }
+
+    function broadcastCameraState(extra = {}) {
+      broadcastToViewers({ type: 'camera-state', running: isCameraRunning, ...extra });
+    }
+
+    function broadcastSettingsSync(targetConn = null) {
+      const msg = { type: 'settings-sync', settings: getCameraSettingsSnapshot() };
+      if (targetConn && targetConn.open) {
+        try { targetConn.send(msg); } catch (_) {}
+        return;
+      }
+      broadcastToViewers(msg);
+    }
+
+    function updateCameraControllerUI() {
+      document.getElementById('camViewerCountBadge').textContent = `Viewer: ${activeDataConns.size}`;
+      const badge = document.getElementById('camControllerBadge');
+      if (controllerPeerId) {
+        badge.textContent = `Controller: ${controllerPeerId.slice(-6)}`;
+        badge.className = 'text-xs font-mono px-2.5 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+      } else {
+        badge.textContent = 'Controller: Kosong';
+        badge.className = 'text-xs font-mono px-2.5 py-1.5 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-500/30';
+      }
+    }
+
+    function attachOutgoingCallHandlers(peerId, call) {
+      activeViewerCalls.set(peerId, call);
+      const cleanup = () => {
+        if (activeViewerCalls.get(peerId) === call) activeViewerCalls.delete(peerId);
+      };
+      call.on('close', cleanup);
+      call.on('error', cleanup);
+    }
+
+    function recallActiveViewers() {
+      if (!camPeer || !hasLiveVideoTrack(localStream)) return;
+      const targets = new Set([...activeDataConns.keys(), ...activeViewerCalls.keys()]);
+      targets.forEach((peerId) => {
+        const oldCall = activeViewerCalls.get(peerId);
+        if (oldCall) {
+          try { oldCall.close(); } catch (_) {}
+          activeViewerCalls.delete(peerId);
+        }
+        const outgoing = camPeer.call(peerId, localStream);
+        if (outgoing) attachOutgoingCallHandlers(peerId, outgoing);
+      });
+    }
+
+    async function getCameraStreamWithFallback(resPreset) {
+      const fps = resPreset === 'med' ? 24 : 15;
+      const audioOpts = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+      const attempts = resPreset === 'med'
+        ? [
+            { video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: fps } }, audio: audioOpts },
+            { video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 15 } }, audio: audioOpts },
+            { video: { facingMode: 'environment' }, audio: true }
+          ]
+        : [
+            { video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: fps } }, audio: audioOpts },
+            { video: { facingMode: 'environment' }, audio: true }
+          ];
+      let lastErr = null;
+      for (const constraints of attempts) {
+        try { return await navigator.mediaDevices.getUserMedia(constraints); }
+        catch (err) { lastErr = err; }
+      }
+      throw lastErr || new Error('Gagal membuka kamera.');
+    }
+
+    async function detectAndSetTorch(enable) {
+      const btn = document.getElementById('localTorchBtn');
+      const vTrack = localStream && localStream.getVideoTracks()[0];
+      if (!vTrack || typeof vTrack.getCapabilities !== 'function') {
+        localTorchSupported = false;
+        localTorchEnabled = false;
+        btn.textContent = 'Torch: N/A';
+        return { ok: false, state: 'unsupported' };
+      }
+      const caps = vTrack.getCapabilities();
+      if (!caps.torch) {
+        localTorchSupported = false;
+        localTorchEnabled = false;
+        btn.textContent = 'Torch: N/A';
+        return { ok: false, state: 'unsupported' };
+      }
+      localTorchSupported = true;
+      try {
+        await vTrack.applyConstraints({ advanced: [{ torch: Boolean(enable) }] });
+        localTorchEnabled = Boolean(enable);
+        btn.textContent = localTorchEnabled ? 'Torch: ON' : 'Torch: OFF';
+        return { ok: true, state: localTorchEnabled ? 'on' : 'off' };
+      } catch (err) {
+        addEventLog(`Torch error: ${err.message}`);
+        return { ok: false, state: localTorchEnabled ? 'on' : 'off' };
+      }
+    }
+
+    async function startCameraStream() {
+      if (localStream) localStream.getTracks().forEach((t) => t.stop());
+      const resPreset = localStorage.getItem(STORAGE_KEYS.RES) || document.getElementById('camResSelect').value || 'low';
+      localStream = await getCameraStreamWithFallback(resPreset);
+      const micEnabled = localStorage.getItem(STORAGE_KEYS.MIC) !== 'false';
+      localStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
+
+      const localVideo = document.getElementById('localVideo');
+      localVideo.srcObject = localStream;
+      await localVideo.play().catch(() => {});
+
+      isCameraRunning = true;
+      document.getElementById('camPlaceholder').classList.add('hidden');
+      document.getElementById('camLiveBadge').textContent = 'LIVE';
+      document.getElementById('camLiveBadge').className = 'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950';
+      document.getElementById('camRecordBtn').disabled = false;
+
+      await requestWakeLock();
+      initCameraPeer();
+      await detectAndSetTorch(false);
+      startRingBuffer();
+      startMotionLoop();
+      addEventLog(`Kamera aktif (${resPreset === 'med' ? '720p' : '480p'} + Audio).`);
+    }
+
+    async function stopCameraStream() {
+      if (localTorchEnabled) await detectAndSetTorch(false);
+      if (motionInterval) { clearInterval(motionInterval); motionInterval = null; }
+      if (postRecordTimer) { clearTimeout(postRecordTimer); postRecordTimer = null; }
+      if (ringRecorder && ringRecorder.state !== 'inactive') { try { ringRecorder.stop(); } catch (_) {} }
+      if (manualRecorder && manualRecorder.state === 'recording') { try { manualRecorder.stop(); } catch (_) {} }
+      if (localStream) {
+        localStream.getTracks().forEach((t) => t.stop());
+        localStream = null;
+      }
+      document.getElementById('localVideo').srcObject = null;
+      isCameraRunning = false;
+      document.getElementById('camPlaceholder').classList.remove('hidden');
+      document.getElementById('camLiveBadge').textContent = 'STANDBY';
+      document.getElementById('camLiveBadge').className = 'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-900/80 text-slate-300 border border-slate-700';
+      document.getElementById('camRecordBtn').disabled = true;
+      addEventLog('Kamera dihentikan & sensor dilepas.');
+    }
+
+    function initCameraPeer() {
+      if (camPeer && !camPeer.destroyed) return;
+      let savedId = localStorage.getItem(STORAGE_KEYS.CAM_PEER_ID);
+      if (!savedId) {
+        savedId = 'czcam-' + Math.random().toString(36).slice(2, 8);
+        localStorage.setItem(STORAGE_KEYS.CAM_PEER_ID, savedId);
+      }
+      camPeer = new Peer(savedId, PEER_CONFIG);
+
+      camPeer.on('open', (id) => {
+        document.getElementById('camPeerIdText').textContent = id;
+        const st = document.getElementById('camPeerStatus');
+        st.textContent = 'Online';
+        st.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        addEventLog(`Peer Kamera online: ${id}`);
+      });
+
+      camPeer.on('call', (call) => {
+        if (!hasLiveVideoTrack(localStream)) {
+          addEventLog('Call masuk ditolak: localStream belum live.');
+          return;
+        }
+        call.answer(localStream);
+        attachOutgoingCallHandlers(call.peer, call);
+        addEventLog(`Menjawab call media dari ${call.peer.slice(-6)}`);
+      });
+
+      camPeer.on('connection', (conn) => {
+        activeDataConns.set(conn.peer, conn);
+
+        conn.on('open', () => {
+          if (!controllerPeerId) {
+            controllerPeerId = conn.peer;
+            conn.send({ type: 'role', role: 'controller' });
+            addEventLog(`Controller aktif: ${conn.peer.slice(-6)}`);
+          } else {
+            conn.send({ type: 'role', role: 'viewer' });
+            addEventLog(`Viewer (VIEW-ONLY): ${conn.peer.slice(-6)}`);
+          }
+          conn.send({ type: 'camera-state', running: isCameraRunning });
+          conn.send({
+            type: 'torch-state',
+            ok: localTorchSupported,
+            state: !localTorchSupported ? 'unsupported' : (localTorchEnabled ? 'on' : 'off')
+          });
+          broadcastSettingsSync(conn);
+          updateCameraControllerUI();
+        });
+
+        conn.on('data', async (payload) => {
+          if (!payload || typeof payload !== 'object') return;
+
+          if (payload.type === 'request-stream') {
+            if (hasLiveVideoTrack(localStream)) {
+              const out = camPeer.call(conn.peer, localStream);
+              if (out) attachOutgoingCallHandlers(conn.peer, out);
+              addEventLog(`Kirim ulang stream ke ${conn.peer.slice(-6)}`);
+            } else {
+              conn.send({ type: 'stream-unavailable' });
+            }
+            return;
+          }
+
+          if (payload.type === 'take-control') {
+            if (!controllerPeerId) {
+              controllerPeerId = conn.peer;
+              conn.send({ type: 'role', role: 'controller' });
+              broadcastSettingsSync(conn);
+              updateCameraControllerUI();
+              addEventLog(`Kontrol diambil alih oleh ${conn.peer.slice(-6)}`);
+            } else {
+              conn.send({ type: 'control-denied', reason: 'Sedang dikendalikan viewer lain.' });
+            }
+            return;
+          }
+
+          if (payload.type === 'torch') {
+            if (conn.peer !== controllerPeerId) {
+              return conn.send({ type: 'control-denied', reason: 'Hanya Controller aktif.' });
+            }
+            const res = await detectAndSetTorch(Boolean(payload.enabled));
+            broadcastToViewers({ type: 'torch-state', ...res });
+            return;
+          }
+
+          if (payload.type === 'start-camera' || payload.type === 'stop-camera') {
+            if (conn.peer !== controllerPeerId) {
+              return conn.send({ type: 'control-denied', reason: 'Hanya Controller aktif.' });
+            }
+            if (isSwitchingCamera) {
+              return conn.send({ type: 'camera-error', message: 'Sedang memproses status kamera.' });
+            }
+            isSwitchingCamera = true;
+            try {
+              if (payload.type === 'start-camera') {
+                await startCameraStream();
+                broadcastCameraState();
+                recallActiveViewers();
+                broadcastSettingsSync();
+              } else {
+                await stopCameraStream();
+                broadcastCameraState();
+                broadcastSettingsSync();
+              }
+            } catch (err) {
+              conn.send({ type: 'camera-error', message: err?.message || 'Akses kamera ditolak browser.' });
+              showToast('Browser meminta sentuhan manual di HP A07 untuk menyalakan kamera.', 'warn');
+            } finally {
+              isSwitchingCamera = false;
+            }
+            return;
+          }
+
+          if (payload.type === 'update-settings') {
+            if (conn.peer !== controllerPeerId) {
+              return conn.send({ type: 'control-denied', reason: 'Mode View-Only.' });
+            }
+            await applyRemoteSettings(payload.settings || {});
+            broadcastSettingsSync();
+          }
+        });
+
+        conn.on('close', () => {
+          activeDataConns.delete(conn.peer);
+          if (controllerPeerId === conn.peer) {
+            controllerPeerId = null;
+            broadcastToViewers({ type: 'controller-released' });
+            addEventLog('Controller terputus. Slot kini kosong.');
+          }
+          updateCameraControllerUI();
+        });
+      });
+
+      camPeer.on('error', (err) => {
+        addEventLog(`Peer error: ${err.type}`);
+      });
+    }
+
+    async function applyRemoteSettings(s) {
+      if (s.resPreset && ['low', 'med'].includes(s.resPreset)) {
+        localStorage.setItem(STORAGE_KEYS.RES, s.resPreset);
+        document.getElementById('camResSelect').value = s.resPreset;
+        const vTrack = localStream && localStream.getVideoTracks()[0];
+        if (vTrack) {
+          try {
+            await vTrack.applyConstraints(
+              s.resPreset === 'med'
+                ? { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24 } }
+                : { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 15 } }
+            );
+          } catch (_) {}
+        }
+      }
+      if (s.preSec !== undefined) {
+        localStorage.setItem(STORAGE_KEYS.PRE, String(s.preSec));
+        document.getElementById('camPreSelect').value = String(s.preSec);
+      }
+      if (s.postSec !== undefined) {
+        localStorage.setItem(STORAGE_KEYS.POST, String(s.postSec));
+        document.getElementById('camPostSelect').value = String(s.postSec);
+      }
+      if (s.sensitivity !== undefined) {
+        localStorage.setItem(STORAGE_KEYS.SENS, String(s.sensitivity));
+        document.getElementById('camSensSlider').value = String(s.sensitivity);
+        document.getElementById('camSensLabel').textContent = `${s.sensitivity}%`;
+      }
+      if (typeof s.motionEnabled === 'boolean') {
+        localStorage.setItem(STORAGE_KEYS.MOTION, String(s.motionEnabled));
+        document.getElementById('camMotionToggle').checked = s.motionEnabled;
+      }
+      if (typeof s.micEnabled === 'boolean') {
+        localStorage.setItem(STORAGE_KEYS.MIC, String(s.micEnabled));
+        if (localStream) localStream.getAudioTracks().forEach((t) => { t.enabled = s.micEnabled; });
+      }
+      if (s.toggleManualRecord && localStream) {
+        document.getElementById('camRecordBtn').click();
+      }
+      if (s.flushDrive) {
+        flushDriveQueue();
+      }
+      addEventLog('Pengaturan disinkronkan dari Viewer.');
+    }
+
+    /* Ring Buffer & Deteksi Gerakan */
+    function startRingBuffer() {
+      if (!localStream || typeof MediaRecorder === 'undefined') return;
+      if (ringRecorder && ringRecorder.state !== 'inactive') { try { ringRecorder.stop(); } catch (_) {} }
+      ringChunks = [];
+      try {
+        ringRecorder = new MediaRecorder(localStream, { mimeType: 'video/webm;codecs=vp8,opus' });
+      } catch (_) {
+        try { ringRecorder = new MediaRecorder(localStream); } catch (__) { return; }
+      }
+      ringRecorder.ondataavailable = (e) => {
+        if (!e.data || !e.data.size) return;
+        const preSec = parseInt(localStorage.getItem(STORAGE_KEYS.PRE) || '5', 10);
+        ringChunks.push(e.data);
+        while (ringChunks.length > preSec) ringChunks.shift();
+        if (isEventRecording) activeEventChunks.push(e.data);
+      };
+      ringRecorder.start(1000);
+    }
+
+    async function saveRecordedBlob(blob, prefix = 'czcam') {
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      const filename = `${prefix}-${stamp}.webm`;
+      if (dirHandle) {
+        try {
+          const fileHandle = await dirHandle.getFileHandle(filename, { create: true });
+          const writable = await fileHandle.createWritable();
+          await writable.write(blob);
+          await writable.close();
+          addEventLog(`Tersimpan di folder: ${filename}`);
+        } catch (_) {
+          triggerDownload(blob, filename);
+        }
+      } else {
+        triggerDownload(blob, filename);
+      }
+      await saveQueueItem(filename, blob);
+    }
+
+    function triggerDownload(blob, filename) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      addEventLog(`Diunduh (fallback Download): ${filename}`);
+    }
+
+    function startMotionLoop() {
+      if (motionInterval) clearInterval(motionInterval);
+      const canvas = document.getElementById('motionCanvas');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const video = document.getElementById('localVideo');
+
+      motionInterval = setInterval(() => {
+        if (!document.getElementById('camMotionToggle').checked || !video.videoWidth) return;
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const frame = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        const gray = new Uint8Array(canvas.width * canvas.height);
+        let diffCount = 0;
+        for (let i = 0, j = 0; i < frame.length; i += 4, j++) {
+          const lum = (frame[i] * 0.299 + frame[i + 1] * 0.587 + frame[i + 2] * 0.114);
+          gray[j] = lum;
+          if (prevGray && Math.abs(lum - prevGray[j]) > 28) diffCount++;
+        }
+        prevGray = gray;
+        const pct = (diffCount / gray.length) * 100;
+        const threshold = parseInt(document.getElementById('camSensSlider').value || '18', 10);
+        if (pct >= threshold) triggerMotionEvent();
+      }, 650);
+    }
+
+    function triggerMotionEvent() {
+      const badge = document.getElementById('camMotionBadge');
+      badge.classList.remove('hidden');
+      setTimeout(() => badge.classList.add('hidden'), 1500);
+
+      if (!isEventRecording) {
+        isEventRecording = true;
+        activeEventChunks = [...ringChunks];
+        document.getElementById('camRecBadge').classList.remove('hidden');
+        addEventLog('Gerakan terdeteksi! Perekaman pre/post-record dimulai.');
+      }
+      if (postRecordTimer) clearTimeout(postRecordTimer);
+      const postSec = parseInt(localStorage.getItem(STORAGE_KEYS.POST) || '10', 10);
+      postRecordTimer = setTimeout(async () => {
+        isEventRecording = false;
+        document.getElementById('camRecBadge').classList.add('hidden');
+        if (activeEventChunks.length) {
+          const blob = new Blob(activeEventChunks, { type: 'video/webm' });
+          activeEventChunks = [];
+          await saveRecordedBlob(blob, 'motion');
+        }
+      }, postSec * 1000);
+    }
+
+    /* Tombol-tombol Kamera */
+    document.getElementById('copyPeerIdBtn').addEventListener('click', () => {
+      copyTextFallback(document.getElementById('camPeerIdText').textContent.trim());
+    });
+    document.getElementById('releaseControllerBtn').addEventListener('click', () => {
+      if (!controllerPeerId) return;
+      controllerPeerId = null;
+      broadcastToViewers({ type: 'controller-released' });
+      updateCameraControllerUI();
+      addEventLog('Controller dilepas manual.');
+      showToast('Slot controller dilepas.', 'info');
+    });
+    document.getElementById('startCamBtn').addEventListener('click', async () => {
+      try {
+        await startCameraStream();
+        broadcastCameraState();
+        recallActiveViewers();
+        broadcastSettingsSync();
+      } catch (err) {
+        showToast('Gagal membuka kamera/mic. Periksa izin HTTPS Chrome.', 'error');
+      }
+    });
+    document.getElementById('stopCamBtn').addEventListener('click', async () => {
+      await stopCameraStream();
+      broadcastCameraState();
+      broadcastSettingsSync();
+    });
+    document.getElementById('localTorchBtn').addEventListener('click', async () => {
+      const res = await detectAndSetTorch(!localTorchEnabled);
+      broadcastToViewers({ type: 'torch-state', ...res });
+    });
+    document.getElementById('camLandscapeBtn').addEventListener('click', async () => {
+      const stage = document.getElementById('camStage');
+      try {
+        if (stage.requestFullscreen) await stage.requestFullscreen();
+        if (screen.orientation && screen.orientation.lock) {
+          await screen.orientation.lock('landscape').catch(() => {});
+        }
+      } catch (_) {}
+    });
+    document.getElementById('camRecordBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('camRecordBtn');
+      if (!isManualRec) {
+        if (!localStream) return;
+        manualChunks = [];
+        try { manualRecorder = new MediaRecorder(localStream); } catch (_) { return; }
+        manualRecorder.ondataavailable = (e) => { if (e.data.size) manualChunks.push(e.data); };
+        manualRecorder.onstop = async () => {
+          const blob = new Blob(manualChunks, { type: 'video/webm' });
+          await saveRecordedBlob(blob, 'manual');
+        };
+        manualRecorder.start();
+        isManualRec = true;
+        btn.textContent = 'Stop Rekam';
+        document.getElementById('camRecBadge').classList.remove('hidden');
+      } else {
+        if (manualRecorder && manualRecorder.state === 'recording') manualRecorder.stop();
+        isManualRec = false;
+        btn.textContent = 'Rekam Manual';
+        if (!isEventRecording) document.getElementById('camRecBadge').classList.add('hidden');
+      }
+    });
+    document.getElementById('pickFolderBtn').addEventListener('click', async () => {
+      const status = document.getElementById('storageStatus');
+      if (window.top !== window.self || typeof window.showDirectoryPicker !== 'function') {
+        dirHandle = null;
+        status.textContent = 'Android/iframe tidak mendukung pilih folder langsung. Fallback aktif: Download + IndexedDB.';
+        showToast('Memakai fallback Download + IndexedDB.', 'info');
+        return;
+      }
+      try {
+        dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+        status.textContent = `Folder aktif: ${dirHandle.name}`;
+        showToast(`Folder dipilih: ${dirHandle.name}`, 'success');
+      } catch (err) {
+        dirHandle = null;
+        status.textContent = 'Pemilihan folder dibatalkan/ditolak. Fallback: Download + IndexedDB.';
+      }
+    });
+    document.getElementById('flushDriveBtn').addEventListener('click', flushDriveQueue);
+    document.getElementById('clearLogBtn').addEventListener('click', () => {
+      document.getElementById('eventLog').innerHTML = '';
+    });
+    document.getElementById('camResSelect').addEventListener('change', (e) => localStorage.setItem(STORAGE_KEYS.RES, e.target.value));
+    document.getElementById('camPreSelect').addEventListener('change', (e) => localStorage.setItem(STORAGE_KEYS.PRE, e.target.value));
+    document.getElementById('camPostSelect').addEventListener('change', (e) => localStorage.setItem(STORAGE_KEYS.POST, e.target.value));
+    document.getElementById('camSensSlider').addEventListener('input', (e) => {
+      document.getElementById('camSensLabel').textContent = `${e.target.value}%`;
+      localStorage.setItem(STORAGE_KEYS.SENS, e.target.value);
+    });
+    document.getElementById('camMotionToggle').addEventListener('change', (e) => localStorage.setItem(STORAGE_KEYS.MOTION, String(e.target.checked)));
+
+    /* =====================================================================
+       MODE VIEWER
+       ===================================================================== */
+    let viewerPeer = null;
+    let viewerDataConn = null;
+    let currentCall = null;
+    let isController = false;
+    let remoteCameraRunning = false;
+    let remoteTorchOn = false;
+    let streamReceived = false;
+    let retryStreamTimer = null;
+
+    const remoteVideo = document.getElementById('remoteVideo');
+    const tapToPlayOverlay = document.getElementById('tapToPlayOverlay');
+
+    function updateViewerRoleUI(role, showClaim = false) {
+      isController = role === 'controller';
+      const badge = document.getElementById('viewerRoleBadge');
+      const claimBtn = document.getElementById('claimControlBtn');
+      const lockBadge = document.getElementById('remoteSettingsLock');
+
+      if (isController) {
+        badge.textContent = 'CONTROLLER';
+        badge.className = 'font-mono font-bold px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        claimBtn.classList.add('hidden');
+        lockBadge.textContent = 'Aktif (Controller)';
+        lockBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+      } else {
+        badge.textContent = 'VIEW-ONLY';
+        badge.className = 'font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        claimBtn.classList.toggle('hidden', !showClaim);
+        lockBadge.textContent = 'Terkunci (View-Only)';
+        lockBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30';
+      }
+      syncViewerControlsState();
+    }
+
+    function syncViewerControlsState() {
+      const btnStart = document.getElementById('btnStartCamera');
+      const btnStop = document.getElementById('btnStopCamera');
+      const torchBtn = document.getElementById('remoteTorchBtn');
+      const fsTorchBtn = document.getElementById('fsTorchBtn');
+
+      btnStart.disabled = !isController || remoteCameraRunning;
+      btnStop.disabled = !isController || !remoteCameraRunning;
+      torchBtn.disabled = !isController;
+      fsTorchBtn.disabled = !isController;
+
+      [btnStart, btnStop, torchBtn, fsTorchBtn].forEach((b) => {
+        b.classList.toggle('opacity-40', b.disabled);
+        b.classList.toggle('cursor-not-allowed', b.disabled);
+      });
+
+      const settingIds = [
+        'remoteResSelect', 'remotePreSelect', 'remotePostSelect',
+        'remoteMotionToggle', 'remoteMicToggle', 'remoteSensSlider',
+        'remoteRecTriggerBtn', 'remoteFlushDriveBtn'
+      ];
+      settingIds.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = !isController;
+      });
+    }
+
+    function attachRemoteStream(stream) {
+      streamReceived = true;
+      if (retryStreamTimer) { clearTimeout(retryStreamTimer); retryStreamTimer = null; }
+      if (remoteVideo.srcObject !== stream) remoteVideo.srcObject = stream;
+      document.getElementById('viewerEmptyOverlay').classList.add('hidden');
+      remoteVideo.play().then(() => {
+        tapToPlayOverlay.classList.add('hidden');
+      }).catch(() => {
+        tapToPlayOverlay.classList.remove('hidden');
+      });
+    }
+
+    remoteVideo.addEventListener('loadedmetadata', () => {
+      document.getElementById('videoDimsBadge').textContent = `${remoteVideo.videoWidth}x${remoteVideo.videoHeight}`;
+    });
+
+    tapToPlayOverlay.addEventListener('click', () => {
+      remoteVideo.play().then(() => tapToPlayOverlay.classList.add('hidden')).catch(() => {});
+    });
+
+    function requestRemoteStream() {
+      if (viewerDataConn && viewerDataConn.open) {
+        document.getElementById('streamStateBadge').textContent = 'Meminta stream video...';
+        viewerDataConn.send({ type: 'request-stream' });
+      }
+    }
+
+    function clearRemoteVideo() {
+      if (currentCall) { try { currentCall.close(); } catch (_) {} currentCall = null; }
+      remoteVideo.srcObject = null;
+      streamReceived = false;
+      document.getElementById('videoDimsBadge').textContent = '0x0';
+      document.getElementById('viewerEmptyOverlay').classList.remove('hidden');
+      tapToPlayOverlay.classList.add('hidden');
+    }
+
+    function setTorchButtonsUI(state) {
+      const btn = document.getElementById('remoteTorchBtn');
+      const fsBtn = document.getElementById('fsTorchBtn');
+      if (state === 'unsupported') {
+        remoteTorchOn = false;
+        btn.textContent = 'Torch: N/A';
+        fsBtn.textContent = 'N/A';
+      } else {
+        remoteTorchOn = state === 'on';
+        btn.textContent = remoteTorchOn ? 'Torch: ON' : 'Torch: OFF';
+        fsBtn.textContent = remoteTorchOn ? 'Torch ON' : 'Torch OFF';
+      }
+    }
+
+    function applySettingsToViewerUI(s) {
+      if (!s) return;
+      if (s.resPreset) document.getElementById('remoteResSelect').value = s.resPreset;
+      if (s.preSec) document.getElementById('remotePreSelect').value = String(s.preSec);
+      if (s.postSec) document.getElementById('remotePostSelect').value = String(s.postSec);
+      if (s.sensitivity !== undefined) {
+        document.getElementById('remoteSensSlider').value = String(s.sensitivity);
+        document.getElementById('remoteSensLabel').textContent = `${s.sensitivity}%`;
+      }
+      if (typeof s.motionEnabled === 'boolean') document.getElementById('remoteMotionToggle').checked = s.motionEnabled;
+      if (typeof s.micEnabled === 'boolean') document.getElementById('remoteMicToggle').checked = s.micEnabled;
+      if (s.torchState) setTorchButtonsUI(s.torchState);
+      document.getElementById('remoteCamStatus').textContent =
+        `Kamera: ${remoteCameraRunning ? 'AKTIF' : 'STANDBY'} | Mic: ${s.micEnabled === false ? 'OFF' : 'ON'}`;
+    }
+
+    function sendSettingsPatch(patch) {
+      if (!viewerDataConn || !viewerDataConn.open || !isController) return;
+      viewerDataConn.send({ type: 'update-settings', settings: patch });
+    }
+
+    document.getElementById('connectCamBtn').addEventListener('click', () => {
+      const targetId = document.getElementById('targetPeerIdInput').value.trim();
+      if (!targetId) return showToast('Masukkan ID Kamera terlebih dahulu.', 'error');
+      localStorage.setItem(STORAGE_KEYS.TARGET_PEER_ID, targetId);
+
+      if (viewerPeer && !viewerPeer.destroyed) viewerPeer.destroy();
+      viewerPeer = new Peer(PEER_CONFIG);
+      document.getElementById('viewerConnBadge').textContent = 'CONNECTING...';
+
+      viewerPeer.on('open', () => {
+        viewerDataConn = viewerPeer.connect(targetId, { reliable: true });
+
+        viewerDataConn.on('open', () => {
+          document.getElementById('viewerConnBadge').textContent = 'ONLINE';
+          document.getElementById('viewerConnBadge').className = 'font-mono px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+          document.getElementById('connectCamBtn').classList.add('hidden');
+          document.getElementById('disconnectCamBtn').classList.remove('hidden');
+
+          // Auto-retry request-stream jika video belum masuk dalam 2 detik
+          streamReceived = false;
+          if (retryStreamTimer) clearTimeout(retryStreamTimer);
+          retryStreamTimer = setTimeout(() => {
+            if (!streamReceived) requestRemoteStream();
+          }, 2000);
+        });
+
+        viewerDataConn.on('data', (payload) => {
+          if (!payload || typeof payload !== 'object') return;
+          if (payload.type === 'role') {
+            updateViewerRoleUI(payload.role, payload.role !== 'controller');
+          } else if (payload.type === 'controller-released') {
+            updateViewerRoleUI('viewer', true);
+            showToast('Slot controller kosong! Klik Ambil Alih Kontrol.', 'info');
+          } else if (payload.type === 'control-denied') {
+            showToast(payload.reason || 'Akses ditolak.', 'error');
+          } else if (payload.type === 'camera-state') {
+            remoteCameraRunning = Boolean(payload.running);
+            syncViewerControlsState();
+            if (!remoteCameraRunning) clearRemoteVideo();
+            else requestRemoteStream();
+          } else if (payload.type === 'camera-error') {
+            showToast(payload.message || 'Gagal kontrol kamera.', 'error');
+          } else if (payload.type === 'settings-sync') {
+            applySettingsToViewerUI(payload.settings);
+          } else if (payload.type === 'torch-state') {
+            setTorchButtonsUI(payload.state);
+          } else if (payload.type === 'stream-unavailable') {
+            remoteCameraRunning = false;
+            syncViewerControlsState();
+            document.getElementById('streamStateBadge').textContent = 'Kamera standby. Tekan Start Kamera.';
+          }
+        });
+
+        viewerDataConn.on('close', disconnectViewer);
+      });
+
+      viewerPeer.on('call', (call) => {
+        currentCall = call;
+        call.answer();
+        call.on('stream', attachRemoteStream);
+      });
+
+      viewerPeer.on('error', (err) => {
+        showToast(`Koneksi gagal: ${err.type}`, 'error');
+        disconnectViewer();
+      });
+    });
+
+    function disconnectViewer() {
+      if (retryStreamTimer) clearTimeout(retryStreamTimer);
+      if (viewerDataConn) { try { viewerDataConn.close(); } catch (_) {} viewerDataConn = null; }
+      if (viewerPeer && !viewerPeer.destroyed) { viewerPeer.destroy(); viewerPeer = null; }
+      remoteCameraRunning = false;
+      clearRemoteVideo();
+      document.getElementById('viewerConnBadge').textContent = 'OFFLINE';
+      document.getElementById('viewerConnBadge').className = 'font-mono px-2.5 py-1 rounded-lg bg-slate-800 text-slate-400 border border-slate-700';
+      document.getElementById('connectCamBtn').classList.remove('hidden');
+      document.getElementById('disconnectCamBtn').classList.add('hidden');
+      updateViewerRoleUI('viewer', false);
+    }
+
+    document.getElementById('disconnectCamBtn').addEventListener('click', disconnectViewer);
+    document.getElementById('claimControlBtn').addEventListener('click', () => {
+      if (viewerDataConn && viewerDataConn.open) viewerDataConn.send({ type: 'take-control' });
+    });
+    document.getElementById('btnStartCamera').addEventListener('click', () => {
+      if (viewerDataConn && viewerDataConn.open && isController) viewerDataConn.send({ type: 'start-camera' });
+    });
+    document.getElementById('btnStopCamera').addEventListener('click', () => {
+      if (viewerDataConn && viewerDataConn.open && isController) viewerDataConn.send({ type: 'stop-camera' });
+    });
+    document.getElementById('remoteTorchBtn').addEventListener('click', () => {
+      if (viewerDataConn && viewerDataConn.open && isController) viewerDataConn.send({ type: 'torch', enabled: !remoteTorchOn });
+    });
+    document.getElementById('fsTorchBtn').addEventListener('click', () => {
+      if (viewerDataConn && viewerDataConn.open && isController) viewerDataConn.send({ type: 'torch', enabled: !remoteTorchOn });
+    });
+    document.getElementById('requestStreamBtn').addEventListener('click', requestRemoteStream);
+
+    const viewerMuteBtn = document.getElementById('viewerMuteBtn');
+    viewerMuteBtn.addEventListener('click', () => {
+      remoteVideo.muted = !remoteVideo.muted;
+      viewerMuteBtn.textContent = remoteVideo.muted ? 'Suara: MUTE' : 'Suara: ON';
+      if (!remoteVideo.muted && remoteVideo.srcObject) remoteVideo.play().catch(() => {});
+    });
+
+    document.getElementById('snapshotBtn').addEventListener('click', () => {
+      if (!remoteVideo.videoWidth) return showToast('Belum ada video untuk snapshot.', 'warn');
+      const c = document.createElement('canvas');
+      c.width = remoteVideo.videoWidth;
+      c.height = remoteVideo.videoHeight;
+      c.getContext('2d').drawImage(remoteVideo, 0, 0);
+      c.toBlob((blob) => {
+        if (blob) triggerDownload(blob, `snapshot-${Date.now()}.png`);
+      }, 'image/png');
+    });
+
+    // Pengaturan Jarak Jauh Listeners
+    document.getElementById('remoteResSelect').addEventListener('change', (e) => sendSettingsPatch({ resPreset: e.target.value }));
+    document.getElementById('remotePreSelect').addEventListener('change', (e) => sendSettingsPatch({ preSec: parseInt(e.target.value, 10) }));
+    document.getElementById('remotePostSelect').addEventListener('change', (e) => sendSettingsPatch({ postSec: parseInt(e.target.value, 10) }));
+    document.getElementById('remoteMotionToggle').addEventListener('change', (e) => sendSettingsPatch({ motionEnabled: e.target.checked }));
+    document.getElementById('remoteMicToggle').addEventListener('change', (e) => sendSettingsPatch({ micEnabled: e.target.checked }));
+    document.getElementById('remoteSensSlider').addEventListener('input', (e) => {
+      document.getElementById('remoteSensLabel').textContent = `${e.target.value}%`;
+    });
+    document.getElementById('remoteSensSlider').addEventListener('change', (e) => sendSettingsPatch({ sensitivity: parseInt(e.target.value, 10) }));
+    document.getElementById('remoteRecTriggerBtn').addEventListener('click', () => sendSettingsPatch({ toggleManualRecord: true }));
+    document.getElementById('remoteFlushDriveBtn').addEventListener('click', () => sendSettingsPatch({ flushDrive: true }));
+
+    /* =====================================================================
+       DIGITAL PTZ (ZOOM 1x-4x & PAN) + FULLSCREEN HUD AUTO-HIDE
+       ===================================================================== */
+    let zoomLevel = 1, panX = 0, panY = 0, dragging = false, startX = 0, startY = 0;
+    const viewerStage = document.getElementById('viewerStage');
+    let hudTimer = null;
+
+    function updatePTZ() {
+      const maxPan = (zoomLevel - 1) * 140;
+      panX = Math.max(-maxPan, Math.min(maxPan, panX));
+      panY = Math.max(-maxPan, Math.min(maxPan, panY));
+      remoteVideo.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomLevel})`;
+      document.getElementById('ptzZoomLabel').textContent = `${zoomLevel.toFixed(1)}x`;
+    }
+
+    document.getElementById('ptzZoomInBtn').addEventListener('click', () => {
+      zoomLevel = Math.min(4, zoomLevel + 0.5);
+      updatePTZ();
+    });
+    document.getElementById('ptzZoomOutBtn').addEventListener('click', () => {
+      zoomLevel = Math.max(1, zoomLevel - 0.5);
+      if (zoomLevel === 1) { panX = 0; panY = 0; }
+      updatePTZ();
+    });
+    document.getElementById('ptzResetBtn').addEventListener('click', () => {
+      zoomLevel = 1; panX = 0; panY = 0; updatePTZ();
+    });
+
+    function onDragStart(cx, cy) {
+      if (zoomLevel <= 1) return;
+      dragging = true; startX = cx - panX; startY = cy - panY;
+    }
+    function onDragMove(cx, cy) {
+      if (!dragging) return;
+      panX = cx - startX; panY = cy - startY; updatePTZ();
+    }
+    viewerStage.addEventListener('mousedown', (e) => onDragStart(e.clientX, e.clientY));
+    window.addEventListener('mousemove', (e) => onDragMove(e.clientX, e.clientY));
+    window.addEventListener('mouseup', () => { dragging = false; });
+    viewerStage.addEventListener('touchstart', (e) => {
+      resetHudTimer();
+      if (e.touches.length === 1) onDragStart(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    viewerStage.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 1) onDragMove(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    viewerStage.addEventListener('touchend', () => { dragging = false; });
+
+    function resetHudTimer() {
+      viewerStage.classList.remove('hud-hidden');
+      if (hudTimer) clearTimeout(hudTimer);
+      if (document.fullscreenElement === viewerStage) {
+        hudTimer = setTimeout(() => viewerStage.classList.add('hud-hidden'), 3000);
+      }
+    }
+    viewerStage.addEventListener('mousemove', resetHudTimer);
+    document.getElementById('viewerFullscreenBtn').addEventListener('click', async () => {
+      try {
+        if (!document.fullscreenElement) {
+          await viewerStage.requestFullscreen();
+          resetHudTimer();
+        } else {
+          await document.exitFullscreen();
+        }
+      } catch (_) {}
+    });
+
+    /* =====================================================================
+       INISIALISASI AWAL
+       ===================================================================== */
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedTarget = localStorage.getItem(STORAGE_KEYS.TARGET_PEER_ID);
+      if (savedTarget) document.getElementById('targetPeerIdInput').value = savedTarget;
+      const savedGas = localStorage.getItem(STORAGE_KEYS.GAS_URL);
+      if (savedGas) document.getElementById('gasUrlInput').value = savedGas;
+      const savedRes = localStorage.getItem(STORAGE_KEYS.RES);
+      if (savedRes) document.getElementById('camResSelect').value = savedRes;
+      const savedSens = localStorage.getItem(STORAGE_KEYS.SENS);
+      if (savedSens) {
+        document.getElementById('camSensSlider').value = savedSens;
+        document.getElementById('camSensLabel').textContent = `${savedSens}%`;
+      }
+      if (localStorage.getItem(STORAGE_KEYS.MOTION) === 'true') {
+        document.getElementById('camMotionToggle').checked = true;
+      }
+      pinInput.focus();
+    });
+  </script>
 </body>
 </html>

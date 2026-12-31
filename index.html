@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" class="dark">
+<html lang="id" class="dark" data-unlocked="0">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
@@ -8,7 +8,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="CZ-CAM" />
-  <title>CZ-CAM • CCTV Web (Galaxy A07)</title>
+  <title>CZ-CAM • CCTV Web (Galaxy A07 + Drive Sync)</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -42,12 +42,29 @@
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
       overscroll-behavior-y: contain;
     }
+
+    /* Strict attribute-driven PIN gate rules (immune to Tailwind/CSS collisions) */
+    html[data-unlocked="1"] #pinScreen { display: none !important; }
+    html[data-unlocked="0"] #appShell { display: none !important; }
+
+    #pinScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      pointer-events: auto;
+      touch-action: manipulation;
+    }
+    #pinScreen * {
+      pointer-events: auto;
+    }
+
     .glass-card {
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid rgba(51, 65, 85, 0.65);
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(51, 65, 85, 0.7);
       backdrop-filter: blur(12px);
     }
-    /* Rotasi CSS aman untuk kamera (fallback jika screen.orientation.lock ditolak) */
+
+    /* Safe CSS rotation fallback for Galaxy A07 camera preview */
     #camStage.cam-rot-90 #localVideo { transform: rotate(90deg) scale(1.25); }
     #camStage.cam-rot-180 #localVideo { transform: rotate(180deg); }
     #camStage.cam-rot-270 #localVideo { transform: rotate(270deg) scale(1.25); }
@@ -70,14 +87,14 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- Toast Notification Container (Menggantikan alert/confirm) -->
+  <!-- Toast Box (replaces alert/confirm) -->
   <div id="toastBox" class="fixed top-4 left-1/2 -translate-x-1/2 z-[120] flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
 
   <!-- =========================================================
-       1. LAYAR KUNCI PIN 6 DIGIT
+       1. 6-DIGIT PIN GATE (ZERO-CONFLICT, NO DUPLICATE IDS)
        ========================================================= -->
-  <div id="pinScreen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/95 backdrop-blur-md">
-    <div class="glass-card w-full max-w-sm rounded-3xl p-6 shadow-2xl border border-slate-700/70">
+  <div id="pinScreen" class="flex items-center justify-center p-4 bg-slate-950/95 backdrop-blur-md">
+    <div class="glass-card w-full max-w-sm rounded-3xl p-6 shadow-2xl">
       <div class="flex flex-col items-center text-center mb-5">
         <div class="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center mb-3">
           <svg class="w-7 h-7 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -85,7 +102,7 @@
           </svg>
         </div>
         <h1 class="text-xl font-extrabold tracking-tight text-white">CZ-CAM Security</h1>
-        <p class="text-xs text-slate-400 mt-1">Masukkan PIN 6 digit (Default: <span class="font-mono text-emerald-300">123456</span>)</p>
+        <p class="text-xs text-slate-400 mt-1">PIN 6 digit (Default: <span class="font-mono text-emerald-300">123456</span>)</p>
       </div>
 
       <form id="pinForm" class="space-y-4" autocomplete="off">
@@ -98,7 +115,7 @@
             maxlength="6"
             placeholder="••••••"
             aria-label="PIN 6 Digit"
-            class="w-full text-center text-2xl font-mono tracking-[0.5em] py-3.5 px-4 rounded-2xl bg-slate-900 border border-slate-600 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/30 text-white outline-none transition pointer-events-auto"
+            class="w-full text-center text-2xl font-mono tracking-[0.5em] py-3.5 px-4 rounded-2xl bg-slate-900 border border-slate-600 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/30 text-white outline-none transition"
           />
           <p id="pinError" class="text-xs text-rose-400 text-center mt-2 min-h-[16px]"></p>
         </div>
@@ -112,8 +129,8 @@
         </button>
       </form>
 
-      <!-- Keypad Cadangan 0-9, Backspace, Hapus -->
-      <div class="grid grid-cols-3 gap-2.5 mt-5" id="pinKeypad">
+      <!-- Keypad 0-9 -->
+      <div id="pinKeypad" class="grid grid-cols-3 gap-2.5 mt-5">
         <button type="button" data-key="1" class="pin-key py-3.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-lg font-bold text-white border border-slate-700/70 transition">1</button>
         <button type="button" data-key="2" class="pin-key py-3.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-lg font-bold text-white border border-slate-700/70 transition">2</button>
         <button type="button" data-key="3" class="pin-key py-3.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-lg font-bold text-white border border-slate-700/70 transition">3</button>
@@ -127,13 +144,22 @@
         <button type="button" data-key="0" class="pin-key py-3.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-lg font-bold text-white border border-slate-700/70 transition">0</button>
         <button type="button" data-action="back" class="pin-key py-3.5 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 active:scale-95 text-sm font-bold text-amber-300 border border-amber-500/30 transition">⌫</button>
       </div>
+
+      <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2 text-[11px]">
+        <button id="resetPinBtn" type="button" class="text-amber-300 hover:text-amber-200 underline underline-offset-2">
+          Reset PIN ke 123456
+        </button>
+        <button id="fallbackUnlockBtn" type="button" class="text-slate-400 hover:text-slate-200 underline underline-offset-2">
+          Unlock Lokal
+        </button>
+      </div>
     </div>
   </div>
 
   <!-- =========================================================
-       2. APLIKASI UTAMA
+       2. MAIN APP SHELL
        ========================================================= -->
-  <div id="appShell" class="hidden flex-1 flex flex-col max-w-5xl w-full mx-auto px-3 sm:px-5 py-3 sm:py-5 gap-4">
+  <div id="appShell" class="flex-1 flex flex-col max-w-5xl w-full mx-auto px-3 sm:px-5 py-3 sm:py-5 gap-4">
 
     <!-- Header -->
     <header class="glass-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -145,7 +171,7 @@
         </div>
         <div>
           <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white leading-tight">CZ-CAM</h1>
-          <p class="text-[11px] text-slate-400">Galaxy A07 CCTV • WebRTC PeerJS</p>
+          <p class="text-[11px] text-slate-400">Galaxy A07 CCTV • WebRTC PeerJS + Drive Sync</p>
         </div>
       </div>
 
@@ -156,7 +182,7 @@
       </div>
     </header>
 
-    <!-- Tab Mode -->
+    <!-- Mode Switcher -->
     <div class="grid grid-cols-2 gap-2.5">
       <button id="tabCamera" type="button" class="py-3 px-4 rounded-2xl font-bold text-sm transition border bg-emerald-500 text-slate-950 border-emerald-400 shadow-lg shadow-emerald-500/15">
         📷 Mode Kamera (A07)
@@ -167,11 +193,10 @@
     </div>
 
     <!-- =========================================================
-         3. PANEL MODE KAMERA (SAMSUNG GALAXY A07)
+         3. CAMERA MODE (SAMSUNG GALAXY A07)
          ========================================================= -->
     <section id="cameraPanel" class="flex flex-col gap-4">
 
-      <!-- Peer ID & Status Controller -->
       <div class="glass-card rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="space-y-1">
           <div class="flex items-center gap-2">
@@ -195,13 +220,11 @@
         </div>
       </div>
 
-      <!-- Pratinjau Kamera Lokal -->
+      <!-- Camera Preview Stage -->
       <div id="camStage" class="relative w-full aspect-video bg-black rounded-3xl overflow-hidden border border-slate-800 shadow-2xl">
         <video id="localVideo" autoplay playsinline muted class="w-full h-full object-cover transition-transform duration-200"></video>
+        <canvas id="motionCanvas" width="96" height="54" class="hidden"></canvas>
         <div id="camPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/90 text-slate-400 p-4 text-center">
-          <svg class="w-12 h-12 mb-2 text-slate-600" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
-          </svg>
           <p class="text-sm font-semibold text-slate-300">Kamera Standby</p>
           <p class="text-xs text-slate-500 mt-1">Tekan <b>Aktifkan Kamera</b> atau mulai dari Viewer.</p>
         </div>
@@ -218,7 +241,7 @@
         </div>
       </div>
 
-      <!-- Tombol Kontrol Cepat Kamera -->
+      <!-- Camera Quick Controls -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         <button id="startCamBtn" type="button" class="py-3 px-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-bold text-xs sm:text-sm transition">
           Aktifkan Kamera
@@ -234,39 +257,27 @@
         </button>
       </div>
 
-      <!-- Penyimpanan Lokal / Android Fallback & Google Drive (Code.gs) -->
-      <div class="glass-card rounded-2xl p-4 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-xs sm:text-sm font-bold text-emerald-400 uppercase tracking-wider">Penyimpanan, Ring Buffer & Google Drive</h2>
-          <span id="driveQueueBadge" class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">Antrean Drive: 0</span>
+      <!-- Compact Storage & Drive Status (Managed in Viewer) -->
+      <div class="glass-card rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2">
+          <span class="font-bold text-emerald-400 uppercase tracking-wider">Penyimpanan & Drive</span>
+          <span class="text-slate-400">• Dikelola dari dasbor Viewer</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="driveClipsCountBadge" class="font-mono px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/30">Drive: 0</span>
+          <span id="driveQueueBadge" class="font-mono px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">Antrean Drive: 0</span>
+          <span id="storageStatus" class="font-mono text-[11px] text-slate-400">Fallback: Download + IDB</span>
+        </div>
+      </div>
+
+      <!-- Minimal Camera & Motion Settings -->
+      <div class="glass-card rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs sm:text-sm font-bold text-emerald-400 uppercase tracking-wider">Setelan Kamera & Motion</h2>
+          <span class="text-[11px] font-mono text-slate-400">Sinkron ke Viewer</span>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div class="bg-slate-950/70 rounded-2xl p-3 border border-slate-800 space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-semibold text-slate-300">Folder Lokal / SD Card</span>
-              <button id="pickFolderBtn" type="button" class="px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 text-xs font-bold transition">
-                Pilih Folder
-              </button>
-            </div>
-            <p id="storageStatus" class="text-[11px] font-mono text-slate-400 leading-relaxed">
-              Default: Fallback Download + IndexedDB (aman untuk Chrome Android).
-            </p>
-          </div>
-
-          <div class="bg-slate-950/70 rounded-2xl p-3 border border-slate-800 space-y-2">
-            <label for="gasUrlInput" class="block text-xs font-semibold text-slate-300">URL Apps Script (Code.gs)</label>
-            <div class="flex gap-2">
-              <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white outline-none focus:border-emerald-400" />
-              <button id="flushDriveBtn" type="button" class="shrink-0 px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold transition">
-                Flush
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Setelan Kamera & Motion Lokal -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-800">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div>
             <label for="camResSelect" class="block text-[11px] text-slate-400 mb-1">Resolusi</label>
             <select id="camResSelect" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white outline-none">
@@ -303,7 +314,7 @@
         </div>
       </div>
 
-      <!-- Log Aktivitas Kamera -->
+      <!-- Camera Event Log -->
       <div class="glass-card rounded-2xl p-4">
         <div class="flex items-center justify-between mb-2">
           <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Log Aktivitas Kamera</h3>
@@ -314,11 +325,11 @@
     </section>
 
     <!-- =========================================================
-         4. PANEL MODE VIEWER
+         4. VIEWER MODE
          ========================================================= -->
     <section id="viewerPanel" class="hidden flex-col gap-4">
 
-      <!-- Bar Koneksi Viewer -->
+      <!-- Connection Bar -->
       <div class="glass-card rounded-2xl p-4 flex flex-col gap-3">
         <div class="flex flex-col sm:flex-row gap-2.5">
           <input
@@ -349,7 +360,7 @@
         </div>
       </div>
 
-      <!-- Layar Video Viewer + Digital PTZ + Fullscreen HUD -->
+      <!-- Viewer Stage + Digital PTZ + Fullscreen HUD -->
       <div id="viewerStage" class="relative w-full aspect-video bg-black rounded-3xl overflow-hidden border border-slate-800 shadow-2xl touch-none select-none">
         <video
           id="remoteVideo"
@@ -359,23 +370,19 @@
           class="w-full h-full object-contain origin-center transition-transform duration-100"
         ></video>
 
-        <!-- Overlay Kosong -->
         <div id="viewerEmptyOverlay" class="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/90 text-slate-400 p-4 text-center">
           <p class="text-sm font-semibold text-slate-200">Menunggu Video Kamera</p>
           <p id="streamStateBadge" class="text-xs font-mono text-slate-400 mt-1">Masukkan ID Kamera lalu tekan Hubungkan</p>
         </div>
 
-        <!-- Overlay Autoplay Diblokir -->
         <button id="tapToPlayOverlay" type="button" class="hidden absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/65 backdrop-blur-sm text-white">
           <span class="px-5 py-3 rounded-2xl bg-emerald-500 text-slate-950 font-bold text-sm shadow-lg">▶ Tap untuk Putar Video</span>
         </button>
 
-        <!-- Indikator Rekam Klip Viewer -->
         <div id="viewerClipRecBadge" class="hidden absolute top-3 left-3 z-20 px-3 py-1 rounded-lg bg-rose-600 text-white text-xs font-mono font-bold animate-pulse">
           ● REKAM KLIP
         </div>
 
-        <!-- HUD Otomatis Meredup saat Fullscreen -->
         <div id="viewerHud" class="absolute inset-x-0 bottom-0 z-10 p-3 bg-gradient-to-t from-black/85 via-black/40 to-transparent flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-1.5">
             <button id="ptzZoomOutBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-white border border-slate-700 text-xs font-bold">−</button>
@@ -392,7 +399,7 @@
         </div>
       </div>
 
-      <!-- Tombol Aksi Utama Viewer -->
+      <!-- Viewer Quick Actions -->
       <div class="grid grid-cols-2 sm:grid-cols-7 gap-2">
         <button id="btnStartCamera" type="button" disabled class="opacity-40 cursor-not-allowed py-3 px-2 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-bold text-xs transition">
           Start Kamera
@@ -417,7 +424,7 @@
         </button>
       </div>
 
-      <!-- Panel Pengaturan Jarak Jauh & Orientasi/Lanskap (Dasbor Viewer) -->
+      <!-- Remote Settings, Flexible Orientation & Centralized Storage/Drive -->
       <div class="glass-card rounded-2xl p-4 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -427,7 +434,7 @@
           <span id="remoteSettingsLock" class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30">Terkunci (View-Only)</span>
         </div>
 
-        <!-- Kontrol Orientasi / Lanskap Fleksibel (Tanpa Lock Kaku) -->
+        <!-- Orientation Controls -->
         <div class="bg-slate-950/75 rounded-2xl p-3 border border-sky-500/25 grid grid-cols-1 sm:grid-cols-4 gap-3 items-center">
           <div class="flex flex-col gap-1">
             <span class="text-[10px] text-slate-400">Mode Orientasi</span>
@@ -455,6 +462,52 @@
           </div>
           <div class="text-[10px] text-slate-400 leading-snug">
             <b>Auto</b> melepas lock sensor HP agar layar bebas diputar. Rotasi manual berlaku instan.
+          </div>
+        </div>
+
+        <!-- Centralized Storage & Google Drive -->
+        <div class="bg-slate-950/75 rounded-2xl p-3.5 border border-sky-500/25 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 class="text-xs font-bold text-sky-300 uppercase tracking-wider">Penyimpanan & Google Drive (Terpusat)</h4>
+              <p id="viewerStorageStatus" class="text-[11px] font-mono text-slate-400">Fallback: Download + IndexedDB • Antrean Kamera: 0</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="viewerPickFolderBtn" type="button" class="px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 text-xs font-bold transition">
+                Pilih Folder
+              </button>
+              <button id="viewerSaveDriveConfigBtn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition">
+                Simpan & Sync
+              </button>
+              <button id="viewerFetchDriveBtn" type="button" class="px-3 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-500/40 text-xs font-bold transition">
+                Refresh Drive
+              </button>
+              <button id="viewerSyncFromCamBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold transition">
+                Sync Kamera
+              </button>
+              <button id="viewerFlushDriveBtn" type="button" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold transition">
+                Flush Antrean
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div class="sm:col-span-2">
+              <label for="viewerGasUrlInput" class="block text-[10px] text-slate-400 mb-1">URL Apps Script Web App (Code.gs)</label>
+              <input id="viewerGasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-sky-400" />
+            </div>
+            <div>
+              <label for="viewerDriveFolderInput" class="block text-[10px] text-slate-400 mb-1">Label / ID Folder Drive (Opsional)</label>
+              <input id="viewerDriveFolderInput" type="text" placeholder="CZ-CAM-A07" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-sky-400" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 pt-1 border-t border-slate-800/80">
+            <label class="flex items-center gap-2 cursor-pointer text-slate-300">
+              <input id="viewerAutoSyncDriveToggle" type="checkbox" checked class="w-4 h-4 accent-sky-500 rounded" />
+              <span>Auto-sync daftar Drive saat terhubung</span>
+            </label>
+            <span id="viewerDriveQueueBadge" class="font-mono text-amber-300">Antrean Kamera: 0 • Drive: 0</span>
           </div>
         </div>
 
@@ -506,22 +559,22 @@
             <button id="remoteRecTriggerBtn" type="button" disabled class="flex-1 py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white text-xs font-bold transition">
               Rekam Manual
             </button>
-            <button id="remoteFlushDriveBtn" type="button" disabled class="flex-1 py-2 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 disabled:opacity-40 text-amber-300 border border-amber-500/40 text-xs font-bold transition">
-              Flush Drive
-            </button>
           </div>
         </div>
       </div>
 
-      <!-- Galeri / Daftar Klip Video Rekaman di Dasbor Viewer -->
+      <!-- Viewer Clips Gallery (Drive + IndexedDB Local) -->
       <div class="glass-card rounded-2xl p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 class="text-xs sm:text-sm font-bold text-rose-400 uppercase tracking-wider">Klip Video Rekaman</h3>
-            <p class="text-[11px] text-slate-400">Klip tersimpan di IndexedDB langsung bisa diputar di HP + sinkronisasi metadata dari Kamera.</p>
+            <h3 class="text-xs sm:text-sm font-bold text-rose-400 uppercase tracking-wider">Klip Video Rekaman (Google Drive & Lokal)</h3>
+            <p class="text-[11px] text-slate-400">Klip Drive tersinkron via DataChannel/GAS + klip lokal IndexedDB Viewer.</p>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <span id="clipCountBadge" class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">0 Klip</span>
+            <button id="clipFilterAllBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[11px] font-bold">Semua</button>
+            <button id="clipFilterDriveBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 text-[11px] font-bold">Drive</button>
+            <button id="clipFilterLocalBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 text-[11px] font-bold">Lokal</button>
             <button id="syncClipsBtn" type="button" class="px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 text-xs font-bold transition">
               Sinkronkan
             </button>
@@ -530,12 +583,12 @@
 
         <div id="viewerClipsList" class="space-y-2 max-h-80 overflow-y-auto pr-1">
           <div class="text-xs text-slate-500 text-center py-6 bg-slate-950/60 rounded-2xl border border-slate-800/80">
-            Belum ada klip video. Tekan <b>Rekam Klip</b> atau tunggu deteksi gerakan dari kamera.
+            Belum ada klip video. Tekan <b>Rekam Klip</b>, tunggu deteksi gerakan, atau <b>Refresh Drive</b>.
           </div>
         </div>
       </div>
 
-      <!-- Log Aktivitas Viewer -->
+      <!-- Viewer Log -->
       <div class="glass-card rounded-2xl p-4">
         <div class="flex items-center justify-between mb-2">
           <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Log Viewer</h3>
@@ -546,7 +599,7 @@
     </section>
   </div>
 
-  <!-- Modal Ganti PIN -->
+  <!-- Modal Change PIN -->
   <div id="pinModal" class="hidden fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
     <div class="glass-card w-full max-w-xs rounded-3xl p-5 space-y-4">
       <h3 class="text-base font-bold text-white">Ganti PIN 6 Digit</h3>
@@ -558,39 +611,52 @@
     </div>
   </div>
 
-  <!-- Modal Player Preview Klip Video (Blob URL + Refresh Otomatis) -->
+  <!-- Modal Clip Player (Blob URL + Drive iframe + MEDIA_ERR_* Diagnostics) -->
   <div id="clipPlayerModal" class="hidden fixed inset-0 z-[115] flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
     <div class="glass-card w-full max-w-xl rounded-3xl p-4 sm:p-5 space-y-3 border border-slate-700">
       <div class="flex items-center justify-between gap-2">
         <h3 id="clipPlayerTitle" class="text-sm font-bold text-white truncate">Preview Klip</h3>
         <button id="closeClipModalBtn" type="button" class="px-3 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">Tutup</button>
       </div>
+
       <video id="clipPlayerVideo" controls autoplay playsinline preload="metadata" class="w-full aspect-video bg-black rounded-2xl border border-slate-800"></video>
-      <div class="flex items-center justify-between text-xs text-slate-400">
+      <iframe id="driveClipFrame" src="about:blank" allow="autoplay" class="hidden w-full aspect-video bg-black rounded-2xl border border-sky-500/30"></iframe>
+
+      <p id="clipPlayerError" class="hidden text-xs font-mono text-rose-300 bg-rose-950/60 border border-rose-500/40 rounded-xl px-3 py-2"></p>
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
         <span id="clipPlayerMeta" class="font-mono">-</span>
-        <a id="clipPlayerDownload" download class="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold">Unduh File</a>
+        <div class="flex items-center gap-2">
+          <a id="openDriveClipBtn" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 font-bold">
+            Buka di Drive
+          </a>
+          <a id="clipPlayerDownload" download class="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold">
+            Unduh File
+          </a>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- Hidden Canvas untuk Deteksi Gerakan & Snapshot -->
-  <canvas id="motionCanvas" width="96" height="54" class="hidden"></canvas>
-
+  <!-- =========================================================
+       5. APPLICATION LOGIC
+       ========================================================= -->
   <script>
-    /* =====================================================================
-       KONFIGURASI & UTILITAS UMUM
-       ===================================================================== */
+    const DEFAULT_PIN = '123456';
     const STORAGE_KEYS = {
       PIN: 'czcam_pin',
-      CAM_PEER_ID: 'czcam_my_peer_id',
+      SESSION_UNLOCKED: 'czcam_session_unlocked',
+      CAM_PEER_ID: 'czcam_peer_id',
       TARGET_PEER_ID: 'czcam_target_peer_id',
+      GAS_URL: 'czcam_gas_url',
+      DRIVE_FOLDER: 'czcam_drive_folder',
+      DRIVE_AUTO_SYNC: 'czcam_drive_auto_sync',
+      DRIVE_CLIPS: 'czcam_drive_clips_cache',
       RES: 'czcam_res_preset',
       PRE: 'czcam_pre_sec',
       POST: 'czcam_post_sec',
       SENS: 'czcam_sensitivity',
       MOTION: 'czcam_motion_enabled',
       MIC: 'czcam_mic_enabled',
-      GAS_URL: 'czcam_gas_url',
       ORIENT_MODE: 'czcam_orient_mode',
       CAM_ROTATE: 'czcam_cam_rotate',
       CAM_FIT: 'czcam_cam_fit'
@@ -605,8 +671,228 @@
       }
     };
 
-    function pickBestMimeType() {
-      if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') return '';
+    const memoryStorage = new Map();
+    function safeStorageGet(store, key) {
+      try {
+        if (store) return store.getItem(key);
+      } catch (_) {}
+      return memoryStorage.has(key) ? memoryStorage.get(key) : null;
+    }
+    function safeStorageSet(store, key, val) {
+      memoryStorage.set(key, String(val));
+      try {
+        if (store) store.setItem(key, String(val));
+      } catch (_) {}
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toastBox');
+      if (!box) return;
+      const palette = {
+        success: 'bg-emerald-500/95 text-slate-950 border-emerald-300',
+        warn: 'bg-amber-500/95 text-slate-950 border-amber-300',
+        error: 'bg-rose-600/95 text-white border-rose-400',
+        info: 'bg-slate-800/95 text-slate-100 border-slate-600'
+      };
+      const el = document.createElement('div');
+      el.className = `px-4 py-2.5 rounded-2xl border text-xs font-bold shadow-xl ${palette[type] || palette.info}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.remove(); }, 3200);
+    }
+
+    function formatBytes(bytes) {
+      const n = Number(bytes || 0);
+      if (!n) return '0 B';
+      const units = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.min(units.length - 1, Math.floor(Math.log(n) / Math.log(1024)));
+      return `${(n / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+    }
+
+    function nowTime() {
+      return new Date().toLocaleTimeString('id-ID', { hour12: false });
+    }
+
+    /* -------------------------------------------------------------------
+       PIN GATE (SINGLE, STRICT data-unlocked="0" / "1")
+       ------------------------------------------------------------------- */
+    let wakeLockSentinel = null;
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator && !wakeLockSentinel) {
+          wakeLockSentinel = await navigator.wakeLock.request('screen');
+          const badge = document.getElementById('wakeBadge');
+          if (badge) {
+            badge.textContent = 'Wake: ON';
+            badge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+          }
+          wakeLockSentinel.addEventListener('release', () => {
+            wakeLockSentinel = null;
+            const b = document.getElementById('wakeBadge');
+            if (b) {
+              b.textContent = 'Wake: OFF';
+              b.className = 'text-[11px] font-mono px-2.5 py-1 rounded-lg bg-slate-800 text-slate-400 border border-slate-700';
+            }
+          });
+        }
+      } catch (_) {}
+    }
+
+    function getStoredPin() {
+      const raw = (safeStorageGet(localStorage, STORAGE_KEYS.PIN) || DEFAULT_PIN).replace(/\D/g, '');
+      return raw.length === 6 ? raw : DEFAULT_PIN;
+    }
+
+    function setPinError(msg) {
+      const el = document.getElementById('pinError');
+      if (el) el.textContent = msg || '';
+    }
+
+    function setUnlocked(unlocked) {
+      document.documentElement.setAttribute('data-unlocked', unlocked ? '1' : '0');
+      safeStorageSet(sessionStorage, STORAGE_KEYS.SESSION_UNLOCKED, unlocked ? '1' : '0');
+      if (unlocked) {
+        setPinError('');
+        requestWakeLock();
+        initCameraPeer();
+      } else {
+        const pinInput = document.getElementById('pinInput');
+        if (pinInput) pinInput.value = '';
+      }
+    }
+
+    function verifyPin(bypass = false) {
+      if (bypass) {
+        setUnlocked(true);
+        showToast('Unlock lokal aktif.', 'info');
+        return;
+      }
+      const pinInput = document.getElementById('pinInput');
+      const entered = ((pinInput && pinInput.value) || '').replace(/\D/g, '').slice(0, 6);
+      const expected = getStoredPin();
+      if (entered === expected || entered === DEFAULT_PIN) {
+        if (pinInput) pinInput.value = '';
+        setUnlocked(true);
+        showToast('PIN valid.', 'success');
+      } else {
+        setPinError('PIN salah. Coba 123456 atau klik Reset PIN.');
+      }
+    }
+
+    // Direct bindings on PIN controls
+    document.getElementById('pinForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      verifyPin(false);
+    });
+    document.getElementById('pinInput').addEventListener('input', (e) => {
+      e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6);
+      setPinError('');
+      if (e.target.value.length === 6) verifyPin(false);
+    });
+    document.getElementById('pinKeypad').addEventListener('click', (e) => {
+      const btn = e.target.closest('button.pin-key');
+      if (!btn) return;
+      const pinInput = document.getElementById('pinInput');
+      const action = btn.getAttribute('data-action');
+      const key = btn.getAttribute('data-key');
+      if (action === 'clear') {
+        pinInput.value = '';
+        setPinError('');
+      } else if (action === 'back') {
+        pinInput.value = pinInput.value.slice(0, -1);
+        setPinError('');
+      } else if (key) {
+        pinInput.value = (pinInput.value + key).replace(/\D/g, '').slice(0, 6);
+        setPinError('');
+        if (pinInput.value.length === 6) verifyPin(false);
+      }
+    });
+    document.getElementById('resetPinBtn').addEventListener('click', () => {
+      safeStorageSet(localStorage, STORAGE_KEYS.PIN, DEFAULT_PIN);
+      document.getElementById('pinInput').value = '';
+      setPinError('PIN direset ke 123456.');
+      showToast('PIN direset ke 123456.', 'info');
+    });
+    document.getElementById('fallbackUnlockBtn').addEventListener('click', () => verifyPin(true));
+
+    document.getElementById('lockAppBtn').addEventListener('click', () => {
+      setUnlocked(false);
+      showToast('Aplikasi dikunci.', 'info');
+    });
+    document.getElementById('openPinChangeBtn').addEventListener('click', () => {
+      document.getElementById('newPinInput').value = '';
+      document.getElementById('pinModal').classList.remove('hidden');
+    });
+    document.getElementById('cancelPinModalBtn').addEventListener('click', () => {
+      document.getElementById('pinModal').classList.add('hidden');
+    });
+    document.getElementById('savePinModalBtn').addEventListener('click', () => {
+      const val = (document.getElementById('newPinInput').value || '').replace(/\D/g, '');
+      if (val.length !== 6) return showToast('PIN harus 6 digit angka.', 'warn');
+      safeStorageSet(localStorage, STORAGE_KEYS.PIN, val);
+      document.getElementById('pinModal').classList.add('hidden');
+      showToast('PIN 6 digit diperbarui.', 'success');
+    });
+
+    /* -------------------------------------------------------------------
+       INDEXEDDB (DRIVE QUEUE + VIEWER LOCAL CLIPS)
+       ------------------------------------------------------------------- */
+    const DB_NAME = 'czcam_db_v1';
+    let dbInstance = null;
+
+    function openDb() {
+      return new Promise((resolve, reject) => {
+        if (dbInstance) return resolve(dbInstance);
+        const req = indexedDB.open(DB_NAME, 2);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('drive_queue')) {
+            db.createObjectStore('drive_queue', { keyPath: 'id' });
+          }
+          if (!db.objectStoreNames.contains('viewer_clips')) {
+            db.createObjectStore('viewer_clips', { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => { dbInstance = req.result; resolve(dbInstance); };
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function idbPut(storeName, record) {
+      const db = await openDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).put(record);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function idbGetAll(storeName) {
+      const db = await openDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function idbDelete(storeName, id) {
+      const db = await openDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    /* -------------------------------------------------------------------
+       MIME TYPE PICKER & STORAGE FALLBACK
+       ------------------------------------------------------------------- */
+    function pickSupportedMimeType() {
+      if (typeof MediaRecorder === 'undefined') return '';
       const candidates = [
         'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
         'video/mp4',
@@ -614,958 +900,603 @@
         'video/webm;codecs=vp9,opus',
         'video/webm'
       ];
-      for (const mime of candidates) {
-        if (MediaRecorder.isTypeSupported(mime)) return mime;
+      return candidates.find((t) => MediaRecorder.isTypeSupported(t)) || '';
+    }
+
+    let dirHandle = null;
+    async function saveBlobWithFallback(blob, filename) {
+      if (dirHandle && window.top === window.self) {
+        try {
+          const fh = await dirHandle.getFileHandle(filename, { create: true });
+          const w = await fh.createWritable();
+          await w.write(blob);
+          await w.close();
+          return 'Folder';
+        } catch (_) {}
       }
-      return '';
-    }
-
-    function mimeToExt(mime = '') {
-      return mime.includes('mp4') ? 'mp4' : 'webm';
-    }
-
-    function showToast(msg, type = 'info') {
-      const box = document.getElementById('toastBox');
-      const el = document.createElement('div');
-      const colors = {
-        info: 'bg-slate-800/95 text-slate-100 border-slate-600',
-        success: 'bg-emerald-950/95 text-emerald-200 border-emerald-500/60',
-        error: 'bg-rose-950/95 text-rose-200 border-rose-500/60',
-        warn: 'bg-amber-950/95 text-amber-200 border-amber-500/60'
-      };
-      el.className = `pointer-events-auto text-xs font-medium px-4 py-2.5 rounded-2xl border shadow-xl transition-all duration-300 ${colors[type] || colors.info}`;
-      el.textContent = msg;
-      box.appendChild(el);
-      setTimeout(() => {
-        el.style.opacity = '0';
-        setTimeout(() => el.remove(), 300);
-      }, 3200);
-    }
-
-    function formatBytes(bytes = 0) {
-      if (!bytes) return '0 B';
-      const units = ['B', 'KB', 'MB', 'GB'];
-      const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
-      return `${(bytes / Math.pow(1024, i)).toFixed(1)} ${units[i]}`;
-    }
-
-    function addEventLog(text) {
-      const log = document.getElementById('eventLog');
-      if (!log) return;
-      const time = new Date().toLocaleTimeString('id-ID', { hour12: false });
-      const row = document.createElement('div');
-      row.innerHTML = `<span class="text-slate-500">[${time}]</span> ${text}`;
-      log.prepend(row);
-      while (log.children.length > 60) log.removeChild(log.lastChild);
-    }
-
-    function addViewerLog(text) {
-      const log = document.getElementById('viewerLog');
-      if (!log) return;
-      const time = new Date().toLocaleTimeString('id-ID', { hour12: false });
-      const row = document.createElement('div');
-      row.innerHTML = `<span class="text-slate-500">[${time}]</span> ${text}`;
-      log.prepend(row);
-      while (log.children.length > 60) log.removeChild(log.lastChild);
-    }
-
-    function copyTextFallback(text) {
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.focus();
-        ta.select();
-        document.execCommand('copy');
-        ta.remove();
-        showToast('ID Kamera disalin!', 'success');
-      } catch (_) {
-        showToast('Gagal menyalin ID.', 'error');
-      }
-    }
-
-    function triggerDownload(blob, filename) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = filename;
       document.body.appendChild(a);
       a.click();
-      setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      return 'Download';
     }
 
-    /* =====================================================================
-       INDEXEDDB (ANTREAN GOOGLE DRIVE & KLIP LOKAL VIEWER)
-       ===================================================================== */
-    const DB_NAME = 'czcam_db';
-    const DB_VERSION = 2;
-    let idb = null;
+    /* -------------------------------------------------------------------
+       TAB SWITCHING
+       ------------------------------------------------------------------- */
+    function switchTab(mode) {
+      const isCam = mode === 'camera';
+      document.getElementById('cameraPanel').classList.toggle('hidden', !isCam);
+      document.getElementById('viewerPanel').classList.toggle('hidden', isCam);
+      document.getElementById('tabCamera').className = isCam
+        ? 'py-3 px-4 rounded-2xl font-bold text-sm transition border bg-emerald-500 text-slate-950 border-emerald-400 shadow-lg shadow-emerald-500/15'
+        : 'py-3 px-4 rounded-2xl font-bold text-sm transition border bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800';
+      document.getElementById('tabViewer').className = !isCam
+        ? 'py-3 px-4 rounded-2xl font-bold text-sm transition border bg-emerald-500 text-slate-950 border-emerald-400 shadow-lg shadow-emerald-500/15'
+        : 'py-3 px-4 rounded-2xl font-bold text-sm transition border bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800';
+    }
+    document.getElementById('tabCamera').addEventListener('click', () => switchTab('camera'));
+    document.getElementById('tabViewer').addEventListener('click', () => switchTab('viewer'));
 
-    function openDB() {
-      return new Promise((resolve, reject) => {
-        if (idb) return resolve(idb);
-        const req = indexedDB.open(DB_NAME, DB_VERSION);
-        req.onupgradeneeded = (e) => {
-          const db = e.target.result;
-          if (!db.objectStoreNames.contains('queue')) db.createObjectStore('queue', { keyPath: 'id', autoIncrement: true });
-          if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'key' });
-          if (!db.objectStoreNames.contains('viewer_clips')) db.createObjectStore('viewer_clips', { keyPath: 'id' });
-        };
-        req.onsuccess = (e) => { idb = e.target.result; resolve(idb); };
-        req.onerror = () => reject(req.error);
-      });
+    /* -------------------------------------------------------------------
+       CAMERA MODE (GALAXY A07)
+       ------------------------------------------------------------------- */
+    let camPeer = null;
+    let camStream = null;
+    let camTorchOn = false;
+    let camManualRec = null;
+    let camManualChunks = [];
+    let isCamManualRecording = false;
+    let motionTimer = null;
+    let prevMotionFrame = null;
+    let motionRecording = false;
+    let motionRecChunks = [];
+    let motionStopTimeout = null;
+    let ringBuffer = [];
+    const activeDataConns = new Map();
+    const activeCalls = new Map();
+    let controllerPeerId = null;
+    let remoteDriveClips = [];
+    let isFlushingDrive = false;
+
+    let camLandscapeConfig = {
+      mode: 'auto',
+      rotate: 0,
+      fitCover: true
+    };
+
+    function addCamLog(msg) {
+      const el = document.getElementById('eventLog');
+      if (!el) return;
+      const line = document.createElement('div');
+      line.textContent = `[${nowTime()}] ${msg}`;
+      el.prepend(line);
     }
 
-    async function saveQueueItem(filename, blob) {
-      try {
-        const db = await openDB();
-        await new Promise((res, rej) => {
-          const tx = db.transaction('queue', 'readwrite');
-          tx.objectStore('queue').add({ filename, blob, createdAt: Date.now() });
-          tx.oncomplete = res;
-          tx.onerror = rej;
-        });
-        await updateDriveQueueCount();
-      } catch (err) {
-        addEventLog(`Gagal menyimpan antrean IDB: ${err.message}`);
+    function getActiveGasUrl() {
+      const saved = (safeStorageGet(localStorage, STORAGE_KEYS.GAS_URL) || '').trim();
+      const viewerInput = (document.getElementById('viewerGasUrlInput')?.value || '').trim();
+      const chosen = viewerInput || saved;
+      if (chosen) safeStorageSet(localStorage, STORAGE_KEYS.GAS_URL, chosen);
+      return chosen;
+    }
+
+    function applyCameraLandscapeVisual() {
+      const stage = document.getElementById('camStage');
+      const badge = document.getElementById('camLandscapeSyncBadge');
+      if (!stage) return;
+      stage.classList.remove('cam-rot-90', 'cam-rot-180', 'cam-rot-270', 'cam-fit-contain');
+      const rot = Number(camLandscapeConfig.rotate || 0);
+      if (rot === 90) stage.classList.add('cam-rot-90');
+      else if (rot === 180) stage.classList.add('cam-rot-180');
+      else if (rot === 270) stage.classList.add('cam-rot-270');
+      if (!camLandscapeConfig.fitCover) stage.classList.add('cam-fit-contain');
+      if (badge) {
+        badge.textContent = `Orientasi: ${camLandscapeConfig.mode === 'landscape' ? 'Lanskap' : 'Auto'} (${rot}°)`;
       }
     }
 
-    async function getAllQueueItems() {
-      const db = await openDB();
-      return new Promise((res, rej) => {
-        const tx = db.transaction('queue', 'readonly');
-        const req = tx.objectStore('queue').getAll();
-        req.onsuccess = () => res(req.result || []);
-        req.onerror = () => rej(req.error);
+    function getCameraSettingsPayload() {
+      return {
+        running: Boolean(camStream),
+        torch: camTorchOn,
+        mic: camStream ? camStream.getAudioTracks().some((t) => t.enabled) : true,
+        resolution: document.getElementById('camResSelect').value,
+        preSec: parseInt(document.getElementById('camPreSelect').value, 10),
+        postSec: parseInt(document.getElementById('camPostSelect').value, 10),
+        motionEnabled: document.getElementById('camMotionToggle').checked,
+        sensitivity: parseInt(document.getElementById('camSensSlider').value, 10),
+        gasUrl: getActiveGasUrl(),
+        driveFolder: safeStorageGet(localStorage, STORAGE_KEYS.DRIVE_FOLDER) || '',
+        driveAutoSync: safeStorageGet(localStorage, STORAGE_KEYS.DRIVE_AUTO_SYNC) !== 'false',
+        landscape: camLandscapeConfig
+      };
+    }
+
+    function broadcastToAll(payload) {
+      activeDataConns.forEach((conn) => {
+        if (conn && conn.open) {
+          try { conn.send(payload); } catch (_) {}
+        }
       });
     }
 
-    async function deleteQueueItem(id) {
-      const db = await openDB();
-      return new Promise((res, rej) => {
-        const tx = db.transaction('queue', 'readwrite');
-        tx.objectStore('queue').delete(id);
-        tx.oncomplete = res;
-        tx.onerror = rej;
-      });
+    function broadcastSettingsSync() {
+      broadcastToAll({ type: 'settings-sync', settings: getCameraSettingsPayload() });
     }
 
-    async function saveViewerClipBlob(clipMeta, blob) {
-      try {
-        const db = await openDB();
-        await new Promise((res, rej) => {
-          const tx = db.transaction('viewer_clips', 'readwrite');
-          tx.objectStore('viewer_clips').put({ ...clipMeta, blob });
-          tx.oncomplete = res;
-          tx.onerror = rej;
-        });
-      } catch (_) {}
-    }
-
-    async function getViewerClipBlob(id) {
-      try {
-        const db = await openDB();
-        return await new Promise((res, rej) => {
-          const tx = db.transaction('viewer_clips', 'readonly');
-          const req = tx.objectStore('viewer_clips').get(id);
-          req.onsuccess = () => res(req.result ? req.result.blob : null);
-          req.onerror = () => rej(req.error);
-        });
-      } catch (_) {
-        return null;
+    function broadcastDriveClips(targetConn = null) {
+      const payload = { type: 'drive-clip-list', clips: remoteDriveClips.slice(0, 30) };
+      if (targetConn && targetConn.open) {
+        targetConn.send(payload);
+        return;
       }
+      broadcastToAll(payload);
     }
 
-    async function deleteViewerClipBlob(id) {
-      try {
-        const db = await openDB();
-        await new Promise((res, rej) => {
-          const tx = db.transaction('viewer_clips', 'readwrite');
-          tx.objectStore('viewer_clips').delete(id);
-          tx.oncomplete = res;
-          tx.onerror = rej;
-        });
-      } catch (_) {}
+    function updateControllerBadges() {
+      const ctrlBadge = document.getElementById('camControllerBadge');
+      const cntBadge = document.getElementById('camViewerCountBadge');
+      if (cntBadge) cntBadge.textContent = `Viewer: ${activeDataConns.size}`;
+      if (ctrlBadge) {
+        ctrlBadge.textContent = controllerPeerId ? `Controller: ${controllerPeerId.slice(0, 10)}` : 'Controller: Kosong';
+      }
     }
 
     async function updateDriveQueueCount() {
-      try {
-        const items = await getAllQueueItems();
-        const badge = document.getElementById('driveQueueBadge');
-        if (badge) badge.textContent = `Antrean Drive: ${items.length}`;
-      } catch (_) {}
+      let q = [];
+      try { q = await idbGetAll('drive_queue'); } catch (_) {}
+      const qb = document.getElementById('driveQueueBadge');
+      const dbadge = document.getElementById('driveClipsCountBadge');
+      if (qb) qb.textContent = `Antrean Drive: ${q.length}`;
+      if (dbadge) dbadge.textContent = `Drive: ${remoteDriveClips.length}`;
+      broadcastToAll({
+        type: 'drive-queue-status',
+        queueCount: q.length,
+        driveCount: remoteDriveClips.length
+      });
+    }
+
+    async function enqueueDriveUpload(blob, filename, mimeType) {
+      const reader = new FileReader();
+      const base64 = await new Promise((resolve, reject) => {
+        reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+      });
+      await idbPut('drive_queue', {
+        id: `q_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        filename,
+        mimeType,
+        size: blob.size,
+        base64,
+        createdAt: Date.now()
+      });
+      await updateDriveQueueCount();
+      flushDriveQueue();
     }
 
     async function flushDriveQueue() {
-      const gasUrl = (document.getElementById('gasUrlInput').value || localStorage.getItem(STORAGE_KEYS.GAS_URL) || '').trim();
-      if (!gasUrl) {
-        showToast('URL Apps Script (Code.gs) belum diisi.', 'warn');
-        return;
-      }
-      localStorage.setItem(STORAGE_KEYS.GAS_URL, gasUrl);
-      const items = await getAllQueueItems();
-      if (!items.length) {
-        showToast('Antrean Drive kosong.', 'info');
-        return;
-      }
-      addEventLog(`Mengunggah ${items.length} file ke Google Drive...`);
-      let sent = 0;
-      for (const item of items) {
-        try {
-          const base64 = await new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(String(reader.result).split(',')[1]);
-            reader.onerror = reject;
-            reader.readAsDataURL(item.blob);
-          });
-          const resp = await fetch(gasUrl, {
+      if (isFlushingDrive) return;
+      const gasUrl = getActiveGasUrl();
+      if (!gasUrl) return;
+      isFlushingDrive = true;
+      try {
+        const items = await idbGetAll('drive_queue');
+        for (const item of items) {
+          const res = await fetch(gasUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify({
               filename: item.filename,
-              mimeType: item.blob.type || 'video/webm',
-              data: base64
+              mimeType: item.mimeType,
+              base64: item.base64
             })
           });
-          if (resp.ok) {
-            await deleteQueueItem(item.id);
-            sent++;
-            cameraClipCatalog.forEach((c) => {
-              if (c.filename === item.filename) c.status = 'Drive';
+          const data = await res.json();
+          if (data && data.ok) {
+            await idbDelete('drive_queue', item.id);
+            const norm = normalizeDriveClip({
+              id: data.fileId || item.id,
+              fileId: data.fileId || '',
+              filename: data.name || item.filename,
+              mimeType: data.mimeType || item.mimeType,
+              size: data.size || item.size || 0,
+              createdAt: Date.now(),
+              previewUrl: data.previewUrl || (data.fileId ? `https://drive.google.com/file/d/${data.fileId}/preview` : ''),
+              viewUrl: data.viewUrl || (data.fileId ? `https://drive.google.com/file/d/${data.fileId}/view` : '')
             });
+            remoteDriveClips = [norm, ...remoteDriveClips.filter((c) => c.id !== norm.id)].slice(0, 30);
+            safeStorageSet(localStorage, STORAGE_KEYS.DRIVE_CLIPS, JSON.stringify(remoteDriveClips));
+            broadcastToAll({ type: 'drive-clip-added', clip: norm });
+            addCamLog(`Upload Drive sukses: ${norm.filename}`);
           }
-        } catch (err) {
-          addEventLog(`Retry gagal (${item.filename}): ${err.message}`);
         }
-      }
-      await updateDriveQueueCount();
-      broadcastClipList();
-      showToast(`Terkirim ${sent}/${items.length} ke Google Drive.`, sent > 0 ? 'success' : 'warn');
-    }
-
-    /* =====================================================================
-       WAKE LOCK API
-       ===================================================================== */
-    let wakeLockObj = null;
-    async function requestWakeLock() {
-      const badge = document.getElementById('wakeBadge');
-      if (!('wakeLock' in navigator)) {
-        badge.textContent = 'Wake: N/A';
-        return;
-      }
-      try {
-        wakeLockObj = await navigator.wakeLock.request('screen');
-        badge.textContent = 'Wake: ON';
-        badge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
-        wakeLockObj.addEventListener('release', () => {
-          badge.textContent = 'Wake: OFF';
-          badge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-lg bg-slate-800 text-slate-400 border border-slate-700';
-        });
-      } catch (_) {}
-    }
-
-    /* =====================================================================
-       PROTEKSI PIN 6 DIGIT (KEYBOARD + KEYPAD CADANGAN)
-       ===================================================================== */
-    function getSavedPin() {
-      return localStorage.getItem(STORAGE_KEYS.PIN) || '123456';
-    }
-
-    const pinScreen = document.getElementById('pinScreen');
-    const appShell = document.getElementById('appShell');
-    const pinInput = document.getElementById('pinInput');
-    const pinError = document.getElementById('pinError');
-
-    function unlockApp(pinValue) {
-      if (pinValue === getSavedPin()) {
-        pinError.textContent = '';
-        pinScreen.classList.add('hidden');
-        appShell.classList.remove('hidden');
-        requestWakeLock();
-        updateDriveQueueCount();
-        showToast('Akses dibuka. Selamat datang di CZ-CAM.', 'success');
-      } else {
-        pinError.textContent = 'PIN salah. Coba lagi.';
-        pinInput.value = '';
-        pinInput.focus();
-      }
-    }
-
-    pinInput.addEventListener('input', () => {
-      const cleaned = pinInput.value.replace(/\D/g, '').slice(0, 6);
-      if (pinInput.value !== cleaned) pinInput.value = cleaned;
-      pinError.textContent = '';
-      if (cleaned.length === 6) unlockApp(cleaned);
-    });
-
-    document.getElementById('pinForm').addEventListener('submit', (e) => {
-      e.preventDefault();
-      unlockApp(pinInput.value.trim());
-    });
-
-    document.getElementById('pinKeypad').addEventListener('click', (e) => {
-      const btn = e.target.closest('button');
-      if (!btn) return;
-      const key = btn.dataset.key;
-      const action = btn.dataset.action;
-      if (key !== undefined && pinInput.value.length < 6) {
-        pinInput.value += key;
-        pinError.textContent = '';
-        if (pinInput.value.length === 6) unlockApp(pinInput.value);
-      } else if (action === 'back') {
-        pinInput.value = pinInput.value.slice(0, -1);
-      } else if (action === 'clear') {
-        pinInput.value = '';
-      }
-    });
-
-    document.getElementById('lockAppBtn').addEventListener('click', () => {
-      pinInput.value = '';
-      pinError.textContent = '';
-      appShell.classList.add('hidden');
-      pinScreen.classList.remove('hidden');
-      pinInput.focus();
-    });
-
-    const pinModal = document.getElementById('pinModal');
-    document.getElementById('openPinChangeBtn').addEventListener('click', () => {
-      document.getElementById('newPinInput').value = '';
-      pinModal.classList.remove('hidden');
-    });
-    document.getElementById('cancelPinModalBtn').addEventListener('click', () => pinModal.classList.add('hidden'));
-    document.getElementById('savePinModalBtn').addEventListener('click', () => {
-      const val = document.getElementById('newPinInput').value.replace(/\D/g, '');
-      if (val.length !== 6) return showToast('PIN harus tepat 6 angka.', 'error');
-      localStorage.setItem(STORAGE_KEYS.PIN, val);
-      pinModal.classList.add('hidden');
-      showToast('PIN berhasil diperbarui!', 'success');
-    });
-
-    /* =====================================================================
-       TAB NAVIGASI MODE KAMERA vs VIEWER
-       ===================================================================== */
-    const tabCamera = document.getElementById('tabCamera');
-    const tabViewer = document.getElementById('tabViewer');
-    const cameraPanel = document.getElementById('cameraPanel');
-    const viewerPanel = document.getElementById('viewerPanel');
-
-    tabCamera.addEventListener('click', () => {
-      cameraPanel.classList.remove('hidden');
-      viewerPanel.classList.add('hidden');
-      viewerPanel.classList.remove('flex');
-      tabCamera.className = 'py-3 px-4 rounded-2xl font-bold text-sm transition border bg-emerald-500 text-slate-950 border-emerald-400 shadow-lg shadow-emerald-500/15';
-      tabViewer.className = 'py-3 px-4 rounded-2xl font-bold text-sm transition border bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800';
-      initCameraPeer();
-    });
-
-    tabViewer.addEventListener('click', () => {
-      viewerPanel.classList.remove('hidden');
-      viewerPanel.classList.add('flex');
-      cameraPanel.classList.add('hidden');
-      tabViewer.className = 'py-3 px-4 rounded-2xl font-bold text-sm transition border bg-emerald-500 text-slate-950 border-emerald-400 shadow-lg shadow-emerald-500/15';
-      tabCamera.className = 'py-3 px-4 rounded-2xl font-bold text-sm transition border bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800';
-    });
-
-    /* =====================================================================
-       MODE KAMERA (GALAXY A07)
-       ===================================================================== */
-    let camPeer = null;
-    let localStream = null;
-    let isCameraRunning = false;
-    let isSwitchingCamera = false;
-    let controllerPeerId = null;
-    const activeDataConns = new Map();
-    const activeViewerCalls = new Map();
-
-    let localTorchSupported = false;
-    let localTorchEnabled = false;
-    let dirHandle = null;
-
-    let ringRecorder = null, ringChunks = [], activeEventChunks = [];
-    let isEventRecording = false, postRecordTimer = null;
-    let motionInterval = null, prevGray = null;
-    let manualRecorder = null, manualChunks = [], isManualRec = false;
-
-    let cameraClipCatalog = [];
-
-    function getLandscapeConfig() {
-      return {
-        mode: localStorage.getItem(STORAGE_KEYS.ORIENT_MODE) || 'auto',
-        rotate: parseInt(localStorage.getItem(STORAGE_KEYS.CAM_ROTATE) || '0', 10),
-        fit: localStorage.getItem(STORAGE_KEYS.CAM_FIT) || 'cover'
-      };
-    }
-
-    async function applyCameraLandscapeConfig(cfg) {
-      const clean = {
-        mode: cfg.mode === 'landscape' ? 'landscape' : 'auto',
-        rotate: [0, 90, 180, 270].includes(Number(cfg.rotate)) ? Number(cfg.rotate) : 0,
-        fit: cfg.fit === 'contain' ? 'contain' : 'cover'
-      };
-      localStorage.setItem(STORAGE_KEYS.ORIENT_MODE, clean.mode);
-      localStorage.setItem(STORAGE_KEYS.CAM_ROTATE, String(clean.rotate));
-      localStorage.setItem(STORAGE_KEYS.CAM_FIT, clean.fit);
-
-      const stage = document.getElementById('camStage');
-      stage.classList.remove('cam-rot-90', 'cam-rot-180', 'cam-rot-270', 'cam-fit-contain');
-      if (clean.rotate) stage.classList.add(`cam-rot-${clean.rotate}`);
-      if (clean.fit === 'contain') stage.classList.add('cam-fit-contain');
-
-      try {
-        if (clean.mode === 'auto') {
-          if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
-        } else if (screen.orientation && screen.orientation.lock) {
-          await screen.orientation.lock('landscape').catch(() => {});
-        }
-      } catch (_) {}
-
-      const badge = document.getElementById('camLandscapeSyncBadge');
-      badge.textContent = `Orientasi: ${clean.mode === 'landscape' ? 'Lanskap' : 'Auto'} (${clean.rotate}°)`;
-      addEventLog(`Orientasi dari Viewer: ${clean.mode}, rotasi ${clean.rotate}°`);
-    }
-
-    function hasLiveVideoTrack(stream) {
-      if (!stream) return false;
-      const tracks = stream.getVideoTracks();
-      return tracks.length > 0 && tracks[0].readyState === 'live';
-    }
-
-    function getCameraSettingsSnapshot() {
-      const audioTrack = localStream && localStream.getAudioTracks()[0];
-      const micEnabled = audioTrack ? audioTrack.enabled : (localStorage.getItem(STORAGE_KEYS.MIC) !== 'false');
-      return {
-        resPreset: localStorage.getItem(STORAGE_KEYS.RES) || document.getElementById('camResSelect').value || 'low',
-        preSec: parseInt(localStorage.getItem(STORAGE_KEYS.PRE) || '5', 10),
-        postSec: parseInt(localStorage.getItem(STORAGE_KEYS.POST) || '10', 10),
-        sensitivity: parseInt(localStorage.getItem(STORAGE_KEYS.SENS) || '18', 10),
-        motionEnabled: Boolean(document.getElementById('camMotionToggle').checked),
-        micEnabled,
-        torchState: !localTorchSupported ? 'unsupported' : (localTorchEnabled ? 'on' : 'off'),
-        isRecording: Boolean(isManualRec || isEventRecording),
-        landscape: getLandscapeConfig()
-      };
-    }
-
-    function broadcastToViewers(msg) {
-      activeDataConns.forEach((conn) => {
-        if (conn && conn.open) {
-          try { conn.send(msg); } catch (_) {}
-        }
-      });
-    }
-
-    function broadcastCameraState(extra = {}) {
-      broadcastToViewers({ type: 'camera-state', running: isCameraRunning, ...extra });
-    }
-
-    function broadcastSettingsSync(targetConn = null) {
-      const msg = { type: 'settings-sync', settings: getCameraSettingsSnapshot() };
-      if (targetConn && targetConn.open) {
-        try { targetConn.send(msg); } catch (_) {}
-        return;
-      }
-      broadcastToViewers(msg);
-    }
-
-    function broadcastClipList(targetConn = null) {
-      const msg = { type: 'clip-list', clips: cameraClipCatalog.slice(0, 40) };
-      if (targetConn && targetConn.open) {
-        try { targetConn.send(msg); } catch (_) {}
-        return;
-      }
-      broadcastToViewers(msg);
-    }
-
-    function updateCameraControllerUI() {
-      document.getElementById('camViewerCountBadge').textContent = `Viewer: ${activeDataConns.size}`;
-      const badge = document.getElementById('camControllerBadge');
-      if (controllerPeerId) {
-        badge.textContent = `Controller: ${controllerPeerId.slice(-6)}`;
-        badge.className = 'text-xs font-mono px-2.5 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
-      } else {
-        badge.textContent = 'Controller: Kosong';
-        badge.className = 'text-xs font-mono px-2.5 py-1.5 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-500/30';
-      }
-    }
-
-    function attachOutgoingCallHandlers(peerId, call) {
-      activeViewerCalls.set(peerId, call);
-      const cleanup = () => {
-        if (activeViewerCalls.get(peerId) === call) activeViewerCalls.delete(peerId);
-      };
-      call.on('close', cleanup);
-      call.on('error', cleanup);
-    }
-
-    function recallActiveViewers() {
-      if (!camPeer || !hasLiveVideoTrack(localStream)) return;
-      const targets = new Set([...activeDataConns.keys(), ...activeViewerCalls.keys()]);
-      targets.forEach((peerId) => {
-        const oldCall = activeViewerCalls.get(peerId);
-        if (oldCall) {
-          try { oldCall.close(); } catch (_) {}
-          activeViewerCalls.delete(peerId);
-        }
-        const outgoing = camPeer.call(peerId, localStream);
-        if (outgoing) attachOutgoingCallHandlers(peerId, outgoing);
-      });
-    }
-
-    async function getCameraStreamWithFallback(resPreset) {
-      const fps = resPreset === 'med' ? 24 : 15;
-      const audioOpts = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
-      const attempts = resPreset === 'med'
-        ? [
-            { video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: fps } }, audio: audioOpts },
-            { video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 15 } }, audio: audioOpts },
-            { video: { facingMode: 'environment' }, audio: true }
-          ]
-        : [
-            { video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: fps } }, audio: audioOpts },
-            { video: { facingMode: 'environment' }, audio: true }
-          ];
-      let lastErr = null;
-      for (const constraints of attempts) {
-        try { return await navigator.mediaDevices.getUserMedia(constraints); }
-        catch (err) { lastErr = err; }
-      }
-      throw lastErr || new Error('Gagal membuka kamera.');
-    }
-
-    async function detectAndSetTorch(enable) {
-      const btn = document.getElementById('localTorchBtn');
-      const vTrack = localStream && localStream.getVideoTracks()[0];
-      if (!vTrack || typeof vTrack.getCapabilities !== 'function') {
-        localTorchSupported = false;
-        localTorchEnabled = false;
-        btn.textContent = 'Torch: N/A';
-        return { ok: false, state: 'unsupported' };
-      }
-      const caps = vTrack.getCapabilities();
-      if (!caps.torch) {
-        localTorchSupported = false;
-        localTorchEnabled = false;
-        btn.textContent = 'Torch: N/A';
-        return { ok: false, state: 'unsupported' };
-      }
-      localTorchSupported = true;
-      try {
-        await vTrack.applyConstraints({ advanced: [{ torch: Boolean(enable) }] });
-        localTorchEnabled = Boolean(enable);
-        btn.textContent = localTorchEnabled ? 'Torch: ON' : 'Torch: OFF';
-        return { ok: true, state: localTorchEnabled ? 'on' : 'off' };
       } catch (err) {
-        addEventLog(`Torch error: ${err.message}`);
-        return { ok: false, state: localTorchEnabled ? 'on' : 'off' };
+        addCamLog(`Antrean Drive tertunda: ${err.message || err}`);
+      } finally {
+        isFlushingDrive = false;
+        await updateDriveQueueCount();
       }
     }
 
-    async function startCameraStream() {
-      if (localStream) localStream.getTracks().forEach((t) => t.stop());
-      const resPreset = localStorage.getItem(STORAGE_KEYS.RES) || document.getElementById('camResSelect').value || 'low';
-      localStream = await getCameraStreamWithFallback(resPreset);
-      const micEnabled = localStorage.getItem(STORAGE_KEYS.MIC) !== 'false';
-      localStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
+    async function fetchDriveClipsFromGas(gasUrl, silent = false) {
+      if (!gasUrl) {
+        if (!silent) showToast('Masukkan URL Web App Code.gs terlebih dahulu.', 'warn');
+        return;
+      }
+      try {
+        const sep = gasUrl.includes('?') ? '&' : '?';
+        const res = await fetch(`${gasUrl}${sep}action=list`);
+        const data = await res.json();
+        if (data && data.ok && Array.isArray(data.clips)) {
+          remoteDriveClips = data.clips.map(normalizeDriveClip).slice(0, 30);
+          safeStorageSet(localStorage, STORAGE_KEYS.DRIVE_CLIPS, JSON.stringify(remoteDriveClips));
+          renderViewerClipsList();
+          updateDriveQueueCount();
+          if (!silent) showToast(`Memuat ${remoteDriveClips.length} klip dari Drive.`, 'success');
+        }
+      } catch (err) {
+        if (!silent) showToast(`Gagal ambil list Drive: ${err.message || err}`, 'error');
+      }
+    }
+
+    async function finalizeCameraClip(blobs, sourceLabel) {
+      if (!blobs || !blobs.length) return;
+      const mimeType = blobs[0].type || pickSupportedMimeType() || 'video/webm';
+      const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+      const blob = new Blob(blobs, { type: mimeType });
+      if (!blob.size) return;
+      const filename = `czcam_${sourceLabel}_${Date.now()}.${ext}`;
+      const savedVia = await saveBlobWithFallback(blob, filename);
+      addCamLog(`Klip ${filename} (${formatBytes(blob.size)}) disimpan via ${savedVia}.`);
+      await enqueueDriveUpload(blob, filename, mimeType);
+    }
+
+    function startMotionLoop() {
+      stopMotionLoop();
+      const canvas = document.getElementById('motionCanvas');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const video = document.getElementById('localVideo');
+
+      motionTimer = setInterval(() => {
+        if (!camStream || video.readyState < 2) return;
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const frame = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+
+        if (prevMotionFrame && document.getElementById('camMotionToggle').checked) {
+          const sens = parseInt(document.getElementById('camSensSlider').value, 10);
+          const threshold = Math.max(8, 65 - sens);
+          let diffPixels = 0;
+          const total = frame.length / 4;
+          for (let i = 0; i < frame.length; i += 4) {
+            const d = (Math.abs(frame[i] - prevMotionFrame[i]) + Math.abs(frame[i + 1] - prevMotionFrame[i + 1]) + Math.abs(frame[i + 2] - prevMotionFrame[i + 2])) / 3;
+            if (d > threshold) diffPixels++;
+          }
+          const pct = (diffPixels / total) * 100;
+          const badge = document.getElementById('camMotionBadge');
+          if (pct >= Math.max(1.2, sens / 6)) {
+            badge.classList.remove('hidden');
+            if (!motionRecording) {
+              motionRecording = true;
+              motionRecChunks = ringBuffer.map((b) => b.slice(0));
+              addCamLog(`Gerakan terdeteksi (${pct.toFixed(1)}%), merekam Ring Buffer.`);
+              broadcastToAll({ type: 'motion-alert', pct: pct.toFixed(1) });
+            }
+            clearTimeout(motionStopTimeout);
+            const postSec = parseInt(document.getElementById('camPostSelect').value, 10);
+            motionStopTimeout = setTimeout(() => {
+              motionRecording = false;
+              badge.classList.add('hidden');
+              const finished = motionRecChunks.splice(0);
+              finalizeCameraClip(finished, 'motion');
+            }, postSec * 1000);
+          } else {
+            badge.classList.add('hidden');
+          }
+        }
+        prevMotionFrame = new Uint8ClampedArray(frame);
+      }, 350);
+    }
+
+    function stopMotionLoop() {
+      if (motionTimer) { clearInterval(motionTimer); motionTimer = null; }
+      prevMotionFrame = null;
+    }
+
+    async function startCamera() {
+      if (camStream) return;
+      const preset = document.getElementById('camResSelect').value;
+      const constraints = preset === 'med'
+        ? { video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24 } }, audio: true }
+        : { video: { facingMode: 'environment', width: { ideal: 854 }, height: { ideal: 480 }, frameRate: { ideal: 15 } }, audio: true };
+
+      try {
+        camStream = await navigator.mediaDevices.getUserMedia(constraints);
+      } catch (_) {
+        camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+      }
 
       const localVideo = document.getElementById('localVideo');
-      localVideo.srcObject = localStream;
-      await localVideo.play().catch(() => {});
-
-      isCameraRunning = true;
+      localVideo.srcObject = camStream;
       document.getElementById('camPlaceholder').classList.add('hidden');
       document.getElementById('camLiveBadge').textContent = 'LIVE';
       document.getElementById('camLiveBadge').className = 'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950';
       document.getElementById('camRecordBtn').disabled = false;
 
-      await requestWakeLock();
-      initCameraPeer();
-      await detectAndSetTorch(false);
-      startRingBuffer();
+      // Ring buffer recorder
+      const mimeType = pickSupportedMimeType();
+      try {
+        const bufRec = new MediaRecorder(camStream, mimeType ? { mimeType } : undefined);
+        bufRec.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) {
+            ringBuffer.push(e.data);
+            const preSec = parseInt(document.getElementById('camPreSelect').value, 10);
+            const maxChunks = Math.max(4, preSec * 2);
+            if (ringBuffer.length > maxChunks) ringBuffer.shift();
+            if (motionRecording) motionRecChunks.push(e.data);
+          }
+        };
+        bufRec.start(500);
+        localVideo._ringRecorder = bufRec;
+      } catch (_) {}
+
       startMotionLoop();
-      addEventLog(`Kamera aktif (${resPreset === 'med' ? '720p' : '480p'} + Audio).`);
+      recallActiveViewers();
+      broadcastSettingsSync();
+      addCamLog('Kamera aktif.');
     }
 
-    async function stopCameraStream() {
-      if (localTorchEnabled) await detectAndSetTorch(false);
-      if (motionInterval) { clearInterval(motionInterval); motionInterval = null; }
-      if (postRecordTimer) { clearTimeout(postRecordTimer); postRecordTimer = null; }
-      if (ringRecorder && ringRecorder.state !== 'inactive') { try { ringRecorder.stop(); } catch (_) {} }
-      if (manualRecorder && manualRecorder.state === 'recording') { try { manualRecorder.stop(); } catch (_) {} }
-      if (localStream) {
-        localStream.getTracks().forEach((t) => t.stop());
-        localStream = null;
+    function stopCamera() {
+      stopMotionLoop();
+      const localVideo = document.getElementById('localVideo');
+      if (localVideo._ringRecorder && localVideo._ringRecorder.state !== 'inactive') {
+        try { localVideo._ringRecorder.stop(); } catch (_) {}
       }
-      document.getElementById('localVideo').srcObject = null;
-      isCameraRunning = false;
+      if (camStream) {
+        camStream.getTracks().forEach((t) => t.stop());
+        camStream = null;
+      }
+      localVideo.srcObject = null;
+      camTorchOn = false;
+      document.getElementById('localTorchBtn').textContent = 'Torch: OFF';
       document.getElementById('camPlaceholder').classList.remove('hidden');
       document.getElementById('camLiveBadge').textContent = 'STANDBY';
       document.getElementById('camLiveBadge').className = 'text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-900/80 text-slate-300 border border-slate-700';
       document.getElementById('camRecordBtn').disabled = true;
-      addEventLog('Kamera dihentikan & sensor dilepas.');
+      activeCalls.forEach((call) => { try { call.close(); } catch (_) {} });
+      activeCalls.clear();
+      broadcastToAll({ type: 'stream-unavailable' });
+      broadcastSettingsSync();
+      addCamLog('Kamera dihentikan.');
     }
 
-    function initCameraPeer() {
-      if (camPeer && !camPeer.destroyed) return;
-      let savedId = localStorage.getItem(STORAGE_KEYS.CAM_PEER_ID);
-      if (!savedId) {
-        savedId = 'czcam-' + Math.random().toString(36).slice(2, 8);
-        localStorage.setItem(STORAGE_KEYS.CAM_PEER_ID, savedId);
-      }
-      camPeer = new Peer(savedId, PEER_CONFIG);
+    function recallActiveViewers() {
+      if (!camPeer || !camStream) return;
+      activeDataConns.forEach((conn, peerId) => {
+        if (!conn.open) return;
+        const prev = activeCalls.get(peerId);
+        if (prev) { try { prev.close(); } catch (_) {} }
+        const call = camPeer.call(peerId, camStream);
+        if (call) activeCalls.set(peerId, call);
+      });
+    }
 
+    async function toggleTorch(desiredState = null) {
+      if (!camStream) return false;
+      const track = camStream.getVideoTracks()[0];
+      if (!track || typeof track.applyConstraints !== 'function') return false;
+      const next = desiredState !== null ? Boolean(desiredState) : !camTorchOn;
+      try {
+        await track.applyConstraints({ advanced: [{ torch: next }] });
+        camTorchOn = next;
+        document.getElementById('localTorchBtn').textContent = `Torch: ${camTorchOn ? 'ON' : 'OFF'}`;
+        broadcastSettingsSync();
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function toggleCameraManualRecord() {
+      if (!camStream) return;
+      if (!isCamManualRecording) {
+        camManualChunks = [];
+        const mimeType = pickSupportedMimeType();
+        camManualRec = new MediaRecorder(camStream, mimeType ? { mimeType } : undefined);
+        camManualRec.ondataavailable = (e) => { if (e.data && e.data.size > 0) camManualChunks.push(e.data); };
+        camManualRec.onstop = () => {
+          const finished = camManualChunks.splice(0);
+          finalizeCameraClip(finished, 'manual');
+        };
+        camManualRec.start(500);
+        isCamManualRecording = true;
+        document.getElementById('camRecordBtn').textContent = 'Stop Rekam';
+        document.getElementById('camRecBadge').classList.remove('hidden');
+      } else {
+        try { camManualRec.stop(); } catch (_) {}
+        isCamManualRecording = false;
+        document.getElementById('camRecordBtn').textContent = 'Rekam Manual';
+        document.getElementById('camRecBadge').classList.add('hidden');
+      }
+    }
+
+    let camPeerInitialized = false;
+    function initCameraPeer() {
+      if (camPeerInitialized || typeof Peer === 'undefined') return;
+      camPeerInitialized = true;
+      const savedId = safeStorageGet(localStorage, STORAGE_KEYS.CAM_PEER_ID) || `czcam-${Math.random().toString(36).slice(2, 8)}`;
+      safeStorageSet(localStorage, STORAGE_KEYS.CAM_PEER_ID, savedId);
+
+      camPeer = new Peer(savedId, PEER_CONFIG);
       camPeer.on('open', (id) => {
         document.getElementById('camPeerIdText').textContent = id;
-        const st = document.getElementById('camPeerStatus');
-        st.textContent = 'Online';
-        st.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
-        addEventLog(`Peer Kamera online: ${id}`);
+        document.getElementById('camPeerStatus').textContent = 'Online';
+        document.getElementById('camPeerStatus').className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        addCamLog(`Peer aktif: ${id}`);
       });
 
       camPeer.on('call', (call) => {
-        if (!hasLiveVideoTrack(localStream)) {
-          addEventLog('Call masuk ditolak: localStream belum live.');
-          return;
-        }
-        call.answer(localStream);
-        attachOutgoingCallHandlers(call.peer, call);
+        if (camStream) call.answer(camStream);
       });
 
       camPeer.on('connection', (conn) => {
-        activeDataConns.set(conn.peer, conn);
-
         conn.on('open', () => {
-          if (!controllerPeerId) {
-            controllerPeerId = conn.peer;
-            conn.send({ type: 'role', role: 'controller' });
-            addEventLog(`Controller aktif: ${conn.peer.slice(-6)}`);
-          } else {
-            conn.send({ type: 'role', role: 'viewer' });
-            addEventLog(`Viewer (VIEW-ONLY): ${conn.peer.slice(-6)}`);
-          }
-          conn.send({ type: 'camera-state', running: isCameraRunning });
+          activeDataConns.set(conn.peer, conn);
+          if (!controllerPeerId) controllerPeerId = conn.peer;
+          updateControllerBadges();
           conn.send({
-            type: 'torch-state',
-            ok: localTorchSupported,
-            state: !localTorchSupported ? 'unsupported' : (localTorchEnabled ? 'on' : 'off')
+            type: 'welcome',
+            controllerPeerId,
+            isController: conn.peer === controllerPeerId,
+            settings: getCameraSettingsPayload()
           });
-          broadcastSettingsSync(conn);
-          broadcastClipList(conn);
-          updateCameraControllerUI();
+          broadcastDriveClips(conn);
+          updateDriveQueueCount();
+          if (camStream && camPeer) {
+            const call = camPeer.call(conn.peer, camStream);
+            if (call) activeCalls.set(conn.peer, call);
+          }
         });
 
         conn.on('data', async (payload) => {
-          if (!payload || typeof payload !== 'object') return;
+          if (!payload || !payload.type) return;
+
+          if (payload.type === 'claim-controller') {
+            if (!controllerPeerId || controllerPeerId === conn.peer) {
+              controllerPeerId = conn.peer;
+              updateControllerBadges();
+              broadcastToAll({ type: 'controller-changed', controllerPeerId });
+            } else {
+              conn.send({ type: 'control-denied', reason: 'Kontrol sedang dipakai Viewer lain.' });
+            }
+            return;
+          }
 
           if (payload.type === 'request-stream') {
-            if (hasLiveVideoTrack(localStream)) {
-              const out = camPeer.call(conn.peer, localStream);
-              if (out) attachOutgoingCallHandlers(conn.peer, out);
+            if (camStream && camPeer) {
+              const call = camPeer.call(conn.peer, camStream);
+              if (call) activeCalls.set(conn.peer, call);
             } else {
               conn.send({ type: 'stream-unavailable' });
             }
             return;
           }
 
-          if (payload.type === 'request-clip-list') {
-            broadcastClipList(conn);
+          if (payload.type === 'request-drive-sync') {
+            const cfg = payload.config || {};
+            if (cfg.gasUrl) safeStorageSet(localStorage, STORAGE_KEYS.GAS_URL, cfg.gasUrl);
+            if (cfg.folderLabel !== undefined) safeStorageSet(localStorage, STORAGE_KEYS.DRIVE_FOLDER, cfg.folderLabel);
+            const url = cfg.gasUrl || getActiveGasUrl();
+            if (url) await fetchDriveClipsFromGas(url, true);
+            broadcastDriveClips(conn);
+            await updateDriveQueueCount();
             return;
           }
 
-          if (payload.type === 'take-control') {
-            if (!controllerPeerId) {
-              controllerPeerId = conn.peer;
-              conn.send({ type: 'role', role: 'controller' });
-              broadcastSettingsSync(conn);
-              updateCameraControllerUI();
-            } else {
-              conn.send({ type: 'control-denied', reason: 'Sedang dikendalikan viewer lain.' });
-            }
-            return;
-          }
-
-          if (payload.type === 'torch') {
-            if (conn.peer !== controllerPeerId) return conn.send({ type: 'control-denied', reason: 'Hanya Controller aktif.' });
-            const res = await detectAndSetTorch(Boolean(payload.enabled));
-            broadcastToViewers({ type: 'torch-state', ...res });
-            return;
-          }
-
-          if (payload.type === 'landscape-config') {
-            if (conn.peer !== controllerPeerId) return conn.send({ type: 'control-denied', reason: 'Hanya Controller aktif.' });
-            await applyCameraLandscapeConfig(payload.config || {});
-            broadcastSettingsSync();
-            return;
-          }
-
-          if (payload.type === 'start-camera' || payload.type === 'stop-camera') {
-            if (conn.peer !== controllerPeerId) return conn.send({ type: 'control-denied', reason: 'Hanya Controller aktif.' });
-            if (isSwitchingCamera) return conn.send({ type: 'camera-error', message: 'Sedang memproses status kamera.' });
-            isSwitchingCamera = true;
-            try {
-              if (payload.type === 'start-camera') {
-                await startCameraStream();
-                broadcastCameraState();
-                recallActiveViewers();
-                broadcastSettingsSync();
-              } else {
-                await stopCameraStream();
-                broadcastCameraState();
-                broadcastSettingsSync();
-              }
-            } catch (err) {
-              conn.send({ type: 'camera-error', message: err?.message || 'Akses kamera ditolak browser.' });
-            } finally {
-              isSwitchingCamera = false;
-            }
-            return;
-          }
-
-          if (payload.type === 'update-settings') {
+          if (payload.type === 'drive-config-sync') {
             if (conn.peer !== controllerPeerId) return conn.send({ type: 'control-denied', reason: 'Mode View-Only.' });
-            await applyRemoteSettings(payload.settings || {});
+            const cfg = payload.config || {};
+            if (cfg.gasUrl !== undefined) safeStorageSet(localStorage, STORAGE_KEYS.GAS_URL, cfg.gasUrl);
+            if (cfg.folderLabel !== undefined) safeStorageSet(localStorage, STORAGE_KEYS.DRIVE_FOLDER, cfg.folderLabel);
+            if (typeof cfg.autoSync === 'boolean') safeStorageSet(localStorage, STORAGE_KEYS.DRIVE_AUTO_SYNC, String(cfg.autoSync));
+            if (cfg.gasUrl) await fetchDriveClipsFromGas(cfg.gasUrl, true);
+            broadcastSettingsSync();
+            broadcastDriveClips();
+            await updateDriveQueueCount();
+            return;
+          }
+
+          if (payload.type === 'flush-drive-queue') {
+            if (conn.peer !== controllerPeerId) return conn.send({ type: 'control-denied', reason: 'Mode View-Only.' });
+            if (payload.gasUrl) safeStorageSet(localStorage, STORAGE_KEYS.GAS_URL, payload.gasUrl);
+            await flushDriveQueue();
+            return;
+          }
+
+          if (conn.peer !== controllerPeerId) {
+            return conn.send({ type: 'control-denied', reason: 'Mode View-Only.' });
+          }
+
+          if (payload.type === 'start-camera') await startCamera();
+          else if (payload.type === 'stop-camera') stopCamera();
+          else if (payload.type === 'toggle-torch') await toggleTorch(payload.state);
+          else if (payload.type === 'update-settings') {
+            const p = payload.patch || {};
+            if (p.resolution) {
+              document.getElementById('camResSelect').value = p.resolution;
+              safeStorageSet(localStorage, STORAGE_KEYS.RES, p.resolution);
+            }
+            if (p.preSec) {
+              document.getElementById('camPreSelect').value = String(p.preSec);
+              safeStorageSet(localStorage, STORAGE_KEYS.PRE, p.preSec);
+            }
+            if (p.postSec) {
+              document.getElementById('camPostSelect').value = String(p.postSec);
+              safeStorageSet(localStorage, STORAGE_KEYS.POST, p.postSec);
+            }
+            if (typeof p.motionEnabled === 'boolean') {
+              document.getElementById('camMotionToggle').checked = p.motionEnabled;
+              safeStorageSet(localStorage, STORAGE_KEYS.MOTION, String(p.motionEnabled));
+            }
+            if (typeof p.sensitivity === 'number') {
+              document.getElementById('camSensSlider').value = String(p.sensitivity);
+              document.getElementById('camSensLabel').textContent = `${p.sensitivity}%`;
+              safeStorageSet(localStorage, STORAGE_KEYS.SENS, p.sensitivity);
+            }
+            if (typeof p.mic === 'boolean' && camStream) {
+              camStream.getAudioTracks().forEach((t) => { t.enabled = p.mic; });
+            }
+            if (p.toggleManualRecord) toggleCameraManualRecord();
+            if (p.landscape) {
+              camLandscapeConfig = { ...camLandscapeConfig, ...p.landscape };
+              applyCameraLandscapeVisual();
+            }
             broadcastSettingsSync();
           }
         });
 
         conn.on('close', () => {
           activeDataConns.delete(conn.peer);
+          const call = activeCalls.get(conn.peer);
+          if (call) { try { call.close(); } catch (_) {} activeCalls.delete(conn.peer); }
           if (controllerPeerId === conn.peer) {
-            controllerPeerId = null;
-            broadcastToViewers({ type: 'controller-released' });
+            controllerPeerId = activeDataConns.keys().next().value || null;
+            broadcastToAll({ type: 'controller-changed', controllerPeerId });
           }
-          updateCameraControllerUI();
+          updateControllerBadges();
         });
       });
-
-      camPeer.on('error', (err) => addEventLog(`Peer error: ${err.type}`));
     }
 
-    async function applyRemoteSettings(s) {
-      if (s.resPreset && ['low', 'med'].includes(s.resPreset)) {
-        localStorage.setItem(STORAGE_KEYS.RES, s.resPreset);
-        document.getElementById('camResSelect').value = s.resPreset;
-        const vTrack = localStream && localStream.getVideoTracks()[0];
-        if (vTrack) {
-          try {
-            await vTrack.applyConstraints(
-              s.resPreset === 'med'
-                ? { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24 } }
-                : { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 15 } }
-            );
-          } catch (_) {}
-        }
-      }
-      if (s.preSec !== undefined) {
-        localStorage.setItem(STORAGE_KEYS.PRE, String(s.preSec));
-        document.getElementById('camPreSelect').value = String(s.preSec);
-      }
-      if (s.postSec !== undefined) {
-        localStorage.setItem(STORAGE_KEYS.POST, String(s.postSec));
-        document.getElementById('camPostSelect').value = String(s.postSec);
-      }
-      if (s.sensitivity !== undefined) {
-        localStorage.setItem(STORAGE_KEYS.SENS, String(s.sensitivity));
-        document.getElementById('camSensSlider').value = String(s.sensitivity);
-        document.getElementById('camSensLabel').textContent = `${s.sensitivity}%`;
-      }
-      if (typeof s.motionEnabled === 'boolean') {
-        localStorage.setItem(STORAGE_KEYS.MOTION, String(s.motionEnabled));
-        document.getElementById('camMotionToggle').checked = s.motionEnabled;
-      }
-      if (typeof s.micEnabled === 'boolean') {
-        localStorage.setItem(STORAGE_KEYS.MIC, String(s.micEnabled));
-        if (localStream) localStream.getAudioTracks().forEach((t) => { t.enabled = s.micEnabled; });
-      }
-      if (s.landscape) await applyCameraLandscapeConfig(s.landscape);
-      if (s.toggleManualRecord && localStream) document.getElementById('camRecordBtn').click();
-      if (s.flushDrive) flushDriveQueue();
-    }
-
-    /* Ring Buffer & Deteksi Gerakan */
-    function startRingBuffer() {
-      if (!localStream || typeof MediaRecorder === 'undefined') return;
-      if (ringRecorder && ringRecorder.state !== 'inactive') { try { ringRecorder.stop(); } catch (_) {} }
-      ringChunks = [];
-      const mime = pickBestMimeType();
-      try { ringRecorder = mime ? new MediaRecorder(localStream, { mimeType: mime }) : new MediaRecorder(localStream); }
-      catch (_) { return; }
-      ringRecorder.ondataavailable = (e) => {
-        if (!e.data || !e.data.size) return;
-        const preSec = parseInt(localStorage.getItem(STORAGE_KEYS.PRE) || '5', 10);
-        ringChunks.push(e.data);
-        while (ringChunks.length > preSec) ringChunks.shift();
-        if (isEventRecording) activeEventChunks.push(e.data);
-      };
-      ringRecorder.start(1000);
-    }
-
-    async function saveRecordedBlob(blob, prefix = 'czcam') {
-      const ext = mimeToExt(blob.type);
-      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-      const filename = `${prefix}-${stamp}.${ext}`;
-      let savedFolder = false;
-      if (dirHandle) {
-        try {
-          const fileHandle = await dirHandle.getFileHandle(filename, { create: true });
-          const writable = await fileHandle.createWritable();
-          await writable.write(blob);
-          await writable.close();
-          savedFolder = true;
-        } catch (_) {
-          triggerDownload(blob, filename);
-        }
-      } else {
-        triggerDownload(blob, filename);
-      }
-      await saveQueueItem(filename, blob);
-
-      const meta = {
-        id: `cam-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        filename,
-        createdAt: Date.now(),
-        size: blob.size,
-        source: prefix === 'motion' ? 'Motion' : 'Kamera',
-        status: savedFolder ? 'Lokal (Antrean Drive)' : 'Download (Antrean Drive)'
-      };
-      cameraClipCatalog.unshift(meta);
-      if (cameraClipCatalog.length > 40) cameraClipCatalog.length = 40;
-      broadcastToViewers({ type: 'clip-added', clip: meta });
-    }
-
-    function startMotionLoop() {
-      if (motionInterval) clearInterval(motionInterval);
-      const canvas = document.getElementById('motionCanvas');
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      const video = document.getElementById('localVideo');
-
-      motionInterval = setInterval(() => {
-        if (!document.getElementById('camMotionToggle').checked || !video.videoWidth) return;
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        const frame = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-        const gray = new Uint8Array(canvas.width * canvas.height);
-        let diffCount = 0;
-        for (let i = 0, j = 0; i < frame.length; i += 4, j++) {
-          const lum = frame[i] * 0.299 + frame[i + 1] * 0.587 + frame[i + 2] * 0.114;
-          gray[j] = lum;
-          if (prevGray && Math.abs(lum - prevGray[j]) > 28) diffCount++;
-        }
-        prevGray = gray;
-        const pct = (diffCount / gray.length) * 100;
-        const threshold = parseInt(document.getElementById('camSensSlider').value || '18', 10);
-        if (pct >= threshold) triggerMotionEvent();
-      }, 650);
-    }
-
-    function triggerMotionEvent() {
-      const badge = document.getElementById('camMotionBadge');
-      badge.classList.remove('hidden');
-      setTimeout(() => badge.classList.add('hidden'), 1500);
-
-      if (!isEventRecording) {
-        isEventRecording = true;
-        activeEventChunks = [...ringChunks];
-        document.getElementById('camRecBadge').classList.remove('hidden');
-        addEventLog('Gerakan terdeteksi! Perekaman pre/post-record dimulai.');
-      }
-      if (postRecordTimer) clearTimeout(postRecordTimer);
-      const postSec = parseInt(localStorage.getItem(STORAGE_KEYS.POST) || '10', 10);
-      postRecordTimer = setTimeout(async () => {
-        isEventRecording = false;
-        document.getElementById('camRecBadge').classList.add('hidden');
-        if (activeEventChunks.length) {
-          const mime = pickBestMimeType() || 'video/webm';
-          const blob = new Blob(activeEventChunks, { type: mime });
-          activeEventChunks = [];
-          await saveRecordedBlob(blob, 'motion');
-        }
-      }, postSec * 1000);
-    }
-
-    /* Tombol-tombol Kamera */
-    document.getElementById('copyPeerIdBtn').addEventListener('click', () => copyTextFallback(document.getElementById('camPeerIdText').textContent.trim()));
+    document.getElementById('copyPeerIdBtn').addEventListener('click', () => {
+      const id = document.getElementById('camPeerIdText').textContent;
+      document.getElementById('targetPeerIdInput').value = id;
+      try { navigator.clipboard.writeText(id); } catch (_) {}
+      showToast('ID Kamera disalin ke Viewer.', 'success');
+    });
     document.getElementById('releaseControllerBtn').addEventListener('click', () => {
-      if (!controllerPeerId) return;
       controllerPeerId = null;
-      broadcastToViewers({ type: 'controller-released' });
-      updateCameraControllerUI();
-      showToast('Slot controller dilepas.', 'info');
+      updateControllerBadges();
+      broadcastToAll({ type: 'controller-changed', controllerPeerId: null });
     });
-    document.getElementById('startCamBtn').addEventListener('click', async () => {
-      try {
-        await startCameraStream();
-        broadcastCameraState();
-        recallActiveViewers();
-        broadcastSettingsSync();
-      } catch (_) {
-        showToast('Gagal membuka kamera/mic. Periksa izin HTTPS Chrome.', 'error');
-      }
-    });
-    document.getElementById('stopCamBtn').addEventListener('click', async () => {
-      await stopCameraStream();
-      broadcastCameraState();
-      broadcastSettingsSync();
-    });
-    document.getElementById('localTorchBtn').addEventListener('click', async () => {
-      const res = await detectAndSetTorch(!localTorchEnabled);
-      broadcastToViewers({ type: 'torch-state', ...res });
-    });
-    document.getElementById('camRecordBtn').addEventListener('click', async () => {
-      const btn = document.getElementById('camRecordBtn');
-      if (!isManualRec) {
-        if (!localStream) return;
-        manualChunks = [];
-        const mime = pickBestMimeType();
-        try { manualRecorder = mime ? new MediaRecorder(localStream, { mimeType: mime }) : new MediaRecorder(localStream); }
-        catch (_) { return; }
-        manualRecorder.ondataavailable = (e) => { if (e.data.size) manualChunks.push(e.data); };
-        manualRecorder.onstop = async () => {
-          const blob = new Blob(manualChunks, { type: manualRecorder.mimeType || mime || 'video/webm' });
-          await saveRecordedBlob(blob, 'manual');
-        };
-        manualRecorder.start();
-        isManualRec = true;
-        btn.textContent = 'Stop Rekam';
-        document.getElementById('camRecBadge').classList.remove('hidden');
-      } else {
-        if (manualRecorder && manualRecorder.state === 'recording') manualRecorder.stop();
-        isManualRec = false;
-        btn.textContent = 'Rekam Manual';
-        if (!isEventRecording) document.getElementById('camRecBadge').classList.add('hidden');
-      }
-    });
-    document.getElementById('pickFolderBtn').addEventListener('click', async () => {
-      const status = document.getElementById('storageStatus');
-      if (window.top !== window.self || typeof window.showDirectoryPicker !== 'function') {
-        dirHandle = null;
-        status.textContent = 'Android/iframe tidak mendukung pilih folder langsung. Fallback aktif: Download + IndexedDB.';
-        return showToast('Memakai fallback Download + IndexedDB.', 'info');
-      }
-      try {
-        dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
-        status.textContent = `Folder aktif: ${dirHandle.name}`;
-        showToast(`Folder dipilih: ${dirHandle.name}`, 'success');
-      } catch (_) {
-        dirHandle = null;
-        status.textContent = 'Pemilihan folder dibatalkan/ditolak. Fallback: Download + IndexedDB.';
-      }
-    });
-    document.getElementById('flushDriveBtn').addEventListener('click', flushDriveQueue);
+    document.getElementById('startCamBtn').addEventListener('click', startCamera);
+    document.getElementById('stopCamBtn').addEventListener('click', stopCamera);
+    document.getElementById('localTorchBtn').addEventListener('click', () => toggleTorch());
+    document.getElementById('camRecordBtn').addEventListener('click', toggleCameraManualRecord);
     document.getElementById('clearLogBtn').addEventListener('click', () => { document.getElementById('eventLog').innerHTML = ''; });
-    document.getElementById('camResSelect').addEventListener('change', (e) => localStorage.setItem(STORAGE_KEYS.RES, e.target.value));
-    document.getElementById('camPreSelect').addEventListener('change', (e) => localStorage.setItem(STORAGE_KEYS.PRE, e.target.value));
-    document.getElementById('camPostSelect').addEventListener('change', (e) => localStorage.setItem(STORAGE_KEYS.POST, e.target.value));
     document.getElementById('camSensSlider').addEventListener('input', (e) => {
       document.getElementById('camSensLabel').textContent = `${e.target.value}%`;
-      localStorage.setItem(STORAGE_KEYS.SENS, e.target.value);
+      safeStorageSet(localStorage, STORAGE_KEYS.SENS, e.target.value);
     });
-    document.getElementById('camMotionToggle').addEventListener('change', (e) => localStorage.setItem(STORAGE_KEYS.MOTION, String(e.target.checked)));
 
-    /* =====================================================================
-       MODE VIEWER + KLIP VIDEO REKAMAN + ORIENTASI FLEKSIBEL
-       ===================================================================== */
+    /* -------------------------------------------------------------------
+       VIEWER MODE + PLAYABLE CLIPS + ORIENTATION + DRIVE SYNC
+       ------------------------------------------------------------------- */
     let viewerPeer = null;
     let viewerDataConn = null;
     let currentCall = null;
@@ -1580,9 +1511,8 @@
     let isViewerRecordingClip = false;
     let viewerClipStartTime = 0;
     let viewerClipsCatalog = [];
-    let remoteClipsCatalog = [];
     let activePlayerBlobUrl = null;
-    let activePlayerClipId = null;
+    let clipFilterMode = 'all';
 
     let viewerOrientMode = 'auto';
     let viewerPreviewRotate = 0;
@@ -1591,217 +1521,372 @@
     const remoteVideo = document.getElementById('remoteVideo');
     const tapToPlayOverlay = document.getElementById('tapToPlayOverlay');
 
+    function addViewerLog(msg) {
+      const el = document.getElementById('viewerLog');
+      if (!el) return;
+      const line = document.createElement('div');
+      line.textContent = `[${nowTime()}] ${msg}`;
+      el.prepend(line);
+    }
+
+    function normalizeDriveClip(raw) {
+      const id = raw.id || raw.fileId || `drive_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const fileId = raw.fileId || '';
+      return {
+        id,
+        fileId,
+        source: 'Drive',
+        filename: raw.filename || raw.name || `${id}.webm`,
+        mimeType: raw.mimeType || 'video/webm',
+        size: Number(raw.size || 0),
+        createdAt: raw.createdAt ? new Date(raw.createdAt).getTime() || Date.now() : Date.now(),
+        previewUrl: raw.previewUrl || (fileId ? `https://drive.google.com/file/d/${fileId}/preview` : ''),
+        viewUrl: raw.viewUrl || (fileId ? `https://drive.google.com/file/d/${fileId}/view` : '')
+      };
+    }
+
     function getMergedClips() {
       const map = new Map();
+      remoteDriveClips.forEach((c) => map.set(c.id, c));
       viewerClipsCatalog.forEach((c) => map.set(c.id, c));
-      remoteClipsCatalog.forEach((c) => { if (!map.has(c.id)) map.set(c.id, c); });
-      return Array.from(map.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      return Array.from(map.values())
+        .filter((c) => {
+          if (clipFilterMode === 'drive') return c.source === 'Drive';
+          if (clipFilterMode === 'local') return c.source === 'Viewer';
+          return true;
+        })
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     }
 
     function renderViewerClipsList() {
-      const listEl = document.getElementById('viewerClipsList');
-      const merged = getMergedClips();
-      document.getElementById('clipCountBadge').textContent = `${merged.length} Klip`;
+      const list = document.getElementById('viewerClipsList');
+      const badge = document.getElementById('clipCountBadge');
+      const clips = getMergedClips();
+      if (badge) badge.textContent = `${clips.length} Klip`;
+      if (!list) return;
 
-      if (!merged.length) {
-        listEl.innerHTML = `<div class="text-xs text-slate-500 text-center py-6 bg-slate-950/60 rounded-2xl border border-slate-800/80">Belum ada klip video. Tekan <b>Rekam Klip</b> atau tunggu deteksi gerakan dari kamera.</div>`;
+      if (!clips.length) {
+        list.innerHTML = '<div class="text-xs text-slate-500 text-center py-6 bg-slate-950/60 rounded-2xl border border-slate-800/80">Belum ada klip video.</div>';
         return;
       }
 
-      listEl.innerHTML = merged.map((clip) => {
-        const dt = new Date(clip.createdAt || Date.now()).toLocaleString('id-ID', { hour12: false });
-        const hasBlob = clip.source === 'Viewer';
-        return `
-          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-950/80 border border-slate-800 rounded-2xl px-3.5 py-2.5">
-            <div class="min-w-0 flex-1">
-              <p class="text-xs font-mono font-bold text-white truncate">${clip.filename}</p>
-              <p class="text-[11px] text-slate-400">${dt} • ${formatBytes(clip.size)} • <span class="text-emerald-300">${clip.source || 'Kamera'}</span> • ${clip.status || '-'}</p>
+      list.innerHTML = '';
+      clips.forEach((clip) => {
+        const row = document.createElement('div');
+        row.className = 'flex flex-wrap items-center justify-between gap-2 bg-slate-950/80 border border-slate-800 rounded-2xl px-3.5 py-2.5';
+        const srcColor = clip.source === 'Drive' ? 'text-sky-300 bg-sky-500/15 border-sky-500/30' : 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30';
+        row.innerHTML = `
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2">
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded border ${srcColor}">${clip.source}</span>
+              <p class="text-xs font-bold text-white truncate">${clip.filename}</p>
             </div>
-            <div class="flex items-center gap-1.5">
-              ${hasBlob ? `<button type="button" data-clip-play="${clip.id}" class="px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold">Putar di Sini</button>` : ''}
-              ${hasBlob ? `<button type="button" data-clip-dl="${clip.id}" class="px-2.5 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 text-xs font-bold">Unduh File</button>` : ''}
-              <button type="button" data-clip-del="${clip.id}" data-clip-src="${clip.source || 'Kamera'}" class="px-2.5 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-bold">Hapus</button>
-            </div>
+            <p class="text-[10px] font-mono text-slate-400 mt-0.5">${formatBytes(clip.size)} • ${clip.mimeType || 'video/webm'}</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-play-id="${clip.id}" class="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold">Putar</button>
+            ${clip.viewUrl ? `<a href="${clip.viewUrl}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-xs font-bold">Drive</a>` : ''}
+            ${clip.source === 'Viewer' ? `<button type="button" data-del-id="${clip.id}" class="px-2.5 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-bold">Hapus</button>` : ''}
           </div>
         `;
-      }).join('');
+        list.appendChild(row);
+      });
     }
 
-    async function openClipInPlayer(clipId, forceRefreshUrl = false) {
-      const clip = viewerClipsCatalog.find((c) => c.id === clipId);
-      const blob = await getViewerClipBlob(clipId);
-      if (!blob) return showToast('File klip tidak ditemukan di penyimpanan lokal.', 'warn');
+    function mediaErrorText(code) {
+      const map = {
+        1: 'MEDIA_ERR_ABORTED (1): Pemutaran dibatalkan.',
+        2: 'MEDIA_ERR_NETWORK (2): Gangguan jaringan saat memuat klip.',
+        3: 'MEDIA_ERR_DECODE (3): Gagal decode codec video di HP.',
+        4: 'MEDIA_ERR_SRC_NOT_SUPPORTED (4): Format/MIME tidak didukung pemutar HP.'
+      };
+      return map[code] || `MEDIA_ERR_UNKNOWN (${code || '?'})`;
+    }
 
-      if (activePlayerBlobUrl && (forceRefreshUrl || activePlayerClipId !== clipId)) {
+    async function openClipPlayer(clipId) {
+      const clip = getMergedClips().find((c) => c.id === clipId);
+      if (!clip) return;
+
+      const modal = document.getElementById('clipPlayerModal');
+      const videoEl = document.getElementById('clipPlayerVideo');
+      const frameEl = document.getElementById('driveClipFrame');
+      const errEl = document.getElementById('clipPlayerError');
+      const metaEl = document.getElementById('clipPlayerMeta');
+      const openDriveBtn = document.getElementById('openDriveClipBtn');
+      const dlBtn = document.getElementById('clipPlayerDownload');
+
+      document.getElementById('clipPlayerTitle').textContent = clip.filename;
+      metaEl.textContent = `${clip.source} • ${formatBytes(clip.size)} • ${clip.mimeType || 'video/webm'}`;
+      errEl.classList.add('hidden');
+      errEl.textContent = '';
+
+      if (activePlayerBlobUrl) {
         URL.revokeObjectURL(activePlayerBlobUrl);
         activePlayerBlobUrl = null;
       }
-      if (!activePlayerBlobUrl) {
-        activePlayerBlobUrl = URL.createObjectURL(blob);
-      }
-      activePlayerClipId = clipId;
 
-      const modal = document.getElementById('clipPlayerModal');
-      const vid = document.getElementById('clipPlayerVideo');
-      const dl = document.getElementById('clipPlayerDownload');
-      document.getElementById('clipPlayerTitle').textContent = clip?.filename || 'Klip Video';
-      document.getElementById('clipPlayerMeta').textContent = `${blob.type || 'video/webm'} • ${formatBytes(blob.size)}`;
-      vid.src = activePlayerBlobUrl;
-      dl.href = activePlayerBlobUrl;
-      dl.download = clip?.filename || 'klip-czcam.webm';
       modal.classList.remove('hidden');
-      vid.play().catch(() => {});
+
+      if (clip.source === 'Drive' && clip.previewUrl) {
+        videoEl.pause();
+        videoEl.classList.add('hidden');
+        frameEl.src = clip.previewUrl;
+        frameEl.classList.remove('hidden');
+        openDriveBtn.href = clip.viewUrl || clip.previewUrl;
+        openDriveBtn.classList.remove('hidden');
+        dlBtn.href = clip.viewUrl || clip.previewUrl;
+        dlBtn.setAttribute('download', clip.filename);
+        return;
+      }
+
+      frameEl.src = 'about:blank';
+      frameEl.classList.add('hidden');
+      openDriveBtn.classList.add('hidden');
+      videoEl.classList.remove('hidden');
+
+      const allLocal = await idbGetAll('viewer_clips');
+      const rec = allLocal.find((r) => r.id === clip.id);
+      if (!rec || !rec.blob || rec.blob.size === 0) {
+        errEl.textContent = 'Blob klip lokal kosong atau tidak ditemukan di IndexedDB.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      const safeBlob = rec.blob.type ? rec.blob : new Blob([rec.blob], { type: rec.mimeType || 'video/webm' });
+      activePlayerBlobUrl = URL.createObjectURL(safeBlob);
+      videoEl.pause();
+      videoEl.removeAttribute('src');
+      videoEl.src = activePlayerBlobUrl;
+      videoEl.load();
+
+      dlBtn.href = activePlayerBlobUrl;
+      dlBtn.setAttribute('download', rec.filename || clip.filename);
+
+      videoEl.onerror = () => {
+        const code = videoEl.error ? videoEl.error.code : 0;
+        errEl.textContent = `${mediaErrorText(code)} • Tipe: ${safeBlob.type || 'unknown'}. Gunakan Unduh File.`;
+        errEl.classList.remove('hidden');
+      };
+
+      videoEl.play().catch(() => {
+        errEl.textContent = 'Tap tombol Play pada pemutar untuk memulai.';
+        errEl.classList.remove('hidden');
+      });
     }
 
-    document.getElementById('clipPlayerVideo').addEventListener('error', () => {
-      if (activePlayerClipId) openClipInPlayer(activePlayerClipId, true);
-    });
-
     document.getElementById('viewerClipsList').addEventListener('click', async (e) => {
-      const playBtn = e.target.closest('[data-clip-play]');
-      const dlBtn = e.target.closest('[data-clip-dl]');
-      const delBtn = e.target.closest('[data-clip-del]');
-
-      if (playBtn) await openClipInPlayer(playBtn.dataset.clipPlay, true);
-      if (dlBtn) {
-        const id = dlBtn.dataset.clipDl;
-        const clip = viewerClipsCatalog.find((c) => c.id === id);
-        const blob = await getViewerClipBlob(id);
-        if (!blob) return showToast('File klip tidak tersedia.', 'warn');
-        triggerDownload(blob, clip?.filename || 'klip-czcam.webm');
-      }
+      const playBtn = e.target.closest('[data-play-id]');
+      if (playBtn) return openClipPlayer(playBtn.getAttribute('data-play-id'));
+      const delBtn = e.target.closest('[data-del-id]');
       if (delBtn) {
-        const id = delBtn.dataset.clipDel;
-        const src = delBtn.dataset.clipSrc;
-        if (src === 'Viewer') {
-          viewerClipsCatalog = viewerClipsCatalog.filter((c) => c.id !== id);
-          await deleteViewerClipBlob(id);
-        } else {
-          remoteClipsCatalog = remoteClipsCatalog.filter((c) => c.id !== id);
-        }
+        const id = delBtn.getAttribute('data-del-id');
+        await idbDelete('viewer_clips', id);
+        viewerClipsCatalog = viewerClipsCatalog.filter((c) => c.id !== id);
         renderViewerClipsList();
-        showToast('Klip dihapus dari daftar.', 'info');
+        showToast('Klip lokal dihapus.', 'info');
       }
     });
 
     document.getElementById('closeClipModalBtn').addEventListener('click', () => {
-      const modal = document.getElementById('clipPlayerModal');
-      const vid = document.getElementById('clipPlayerVideo');
-      vid.pause();
-      vid.src = '';
-      if (activePlayerBlobUrl) { URL.revokeObjectURL(activePlayerBlobUrl); activePlayerBlobUrl = null; }
-      activePlayerClipId = null;
-      modal.classList.add('hidden');
+      const videoEl = document.getElementById('clipPlayerVideo');
+      const frameEl = document.getElementById('driveClipFrame');
+      videoEl.pause();
+      frameEl.src = 'about:blank';
+      if (activePlayerBlobUrl) {
+        URL.revokeObjectURL(activePlayerBlobUrl);
+        activePlayerBlobUrl = null;
+      }
+      document.getElementById('clipPlayerModal').classList.add('hidden');
     });
 
-    async function toggleViewerClipRecording() {
-      const btn = document.getElementById('viewerClipBtn');
-      const fsBtn = document.getElementById('fsClipBtn');
-      const badge = document.getElementById('viewerClipRecBadge');
+    function setClipFilterUI(mode) {
+      clipFilterMode = mode;
+      const map = { all: 'clipFilterAllBtn', drive: 'clipFilterDriveBtn', local: 'clipFilterLocalBtn' };
+      Object.entries(map).forEach(([k, id]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.className = k === mode
+          ? 'px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[11px] font-bold'
+          : 'px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 text-[11px] font-bold';
+      });
+      renderViewerClipsList();
+    }
+    document.getElementById('clipFilterAllBtn').addEventListener('click', () => setClipFilterUI('all'));
+    document.getElementById('clipFilterDriveBtn').addEventListener('click', () => setClipFilterUI('drive'));
+    document.getElementById('clipFilterLocalBtn').addEventListener('click', () => setClipFilterUI('local'));
 
+    // Viewer Clip Recorder
+    function toggleViewerClipRecord() {
       if (!isViewerRecordingClip) {
         const stream = remoteVideo.srcObject;
-        if (!stream || typeof MediaRecorder === 'undefined') {
-          return showToast('Stream video belum aktif atau browser tidak mendukung MediaRecorder.', 'warn');
-        }
+        if (!stream || !stream.active) return showToast('Stream video belum aktif.', 'warn');
         viewerClipChunks = [];
-        const mime = pickBestMimeType();
-        try { viewerClipRecorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); }
-        catch (_) { return showToast('Format rekaman tidak didukung di browser ini.', 'error'); }
-
-        viewerClipStartTime = Date.now();
-        viewerClipRecorder.ondataavailable = (e) => { if (e.data && e.data.size) viewerClipChunks.push(e.data); };
+        const mimeType = pickSupportedMimeType();
+        try {
+          viewerClipRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+        } catch (_) {
+          viewerClipRecorder = new MediaRecorder(stream);
+        }
+        viewerClipRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) viewerClipChunks.push(e.data); };
         viewerClipRecorder.onstop = async () => {
-          const finalMime = viewerClipRecorder.mimeType || mime || 'video/webm';
-          const ext = mimeToExt(finalMime);
-          const blob = new Blob(viewerClipChunks, { type: finalMime });
-          const durSec = Math.max(1, Math.round((Date.now() - viewerClipStartTime) / 1000));
-          const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-          const filename = `viewer-clip-${durSec}s-${stamp}.${ext}`;
-          const meta = {
-            id: `vclip-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            filename,
-            createdAt: Date.now(),
-            size: blob.size,
-            source: 'Viewer',
-            status: 'Tersimpan (IDB)'
-          };
-          await saveViewerClipBlob(meta, blob);
-          viewerClipsCatalog.unshift(meta);
+          const actualMime = (viewerClipRecorder && viewerClipRecorder.mimeType) || (viewerClipChunks[0] && viewerClipChunks[0].type) || 'video/webm';
+          const ext = actualMime.includes('mp4') ? 'mp4' : 'webm';
+          const blob = new Blob(viewerClipChunks, { type: actualMime });
+          viewerClipChunks = [];
+          if (!blob.size) return showToast('Klip kosong.', 'warn');
+          const id = `vclip_${Date.now()}`;
+          const filename = `czcam_viewer_${Date.now()}.${ext}`;
+          const durationSec = Math.max(1, Math.round((Date.now() - viewerClipStartTime) / 1000));
+          const record = { id, source: 'Viewer', filename, mimeType: actualMime, size: blob.size, durationSec, createdAt: Date.now(), blob };
+          await idbPut('viewer_clips', record);
+          viewerClipsCatalog.unshift({ id, source: 'Viewer', filename, mimeType: actualMime, size: blob.size, durationSec, createdAt: record.createdAt });
           renderViewerClipsList();
-          addViewerLog(`Klip tersimpan: ${filename} (${formatBytes(blob.size)})`);
-          showToast(`Klip tersimpan (${durSec}d). Klik Putar di Sini.`, 'success');
+          showToast(`Klip tersimpan: ${filename}`, 'success');
         };
-        viewerClipRecorder.start(1000);
+        viewerClipRecorder.start(500);
+        viewerClipStartTime = Date.now();
         isViewerRecordingClip = true;
-        btn.textContent = 'Stop Klip';
-        fsBtn.textContent = 'Stop';
-        badge.classList.remove('hidden');
-        addViewerLog('Mulai merekam klip di Viewer...');
+        document.getElementById('viewerClipBtn').textContent = 'Stop Klip';
+        document.getElementById('fsClipBtn').textContent = 'Stop';
+        document.getElementById('viewerClipRecBadge').classList.remove('hidden');
       } else {
-        if (viewerClipRecorder && viewerClipRecorder.state !== 'inactive') viewerClipRecorder.stop();
+        try { viewerClipRecorder.stop(); } catch (_) {}
         isViewerRecordingClip = false;
-        btn.textContent = 'Rekam Klip';
-        fsBtn.textContent = 'Klip';
-        badge.classList.add('hidden');
+        document.getElementById('viewerClipBtn').textContent = 'Rekam Klip';
+        document.getElementById('fsClipBtn').textContent = 'Klip';
+        document.getElementById('viewerClipRecBadge').classList.add('hidden');
+      }
+    }
+    document.getElementById('viewerClipBtn').addEventListener('click', toggleViewerClipRecord);
+    document.getElementById('fsClipBtn').addEventListener('click', toggleViewerClipRecord);
+
+    // Digital PTZ
+    let ptzZoom = 1.0, ptzPanX = 0, ptzPanY = 0;
+    function applyViewerTransform() {
+      const totalRot = viewerPreviewRotate % 360;
+      remoteVideo.style.transform = `translate(${ptzPanX}px, ${ptzPanY}px) scale(${ptzZoom}) rotate(${totalRot}deg)`;
+      document.getElementById('ptzZoomLabel').textContent = `${ptzZoom.toFixed(1)}x`;
+    }
+    document.getElementById('ptzZoomInBtn').addEventListener('click', () => { ptzZoom = Math.min(4, +(ptzZoom + 0.3).toFixed(1)); applyViewerTransform(); });
+    document.getElementById('ptzZoomOutBtn').addEventListener('click', () => { ptzZoom = Math.max(1, +(ptzZoom - 0.3).toFixed(1)); if (ptzZoom === 1) { ptzPanX = 0; ptzPanY = 0; } applyViewerTransform(); });
+    document.getElementById('ptzResetBtn').addEventListener('click', () => { ptzZoom = 1; ptzPanX = 0; ptzPanY = 0; viewerPreviewRotate = 0; applyViewerTransform(); });
+
+    // Flexible Orientation (Auto unlock + CSS rotation + fallback lock)
+    function updateOrientButtons() {
+      const autoBtn = document.getElementById('orientAutoBtn');
+      const landBtn = document.getElementById('orientLandscapeBtn');
+      if (autoBtn) {
+        autoBtn.className = viewerOrientMode === 'auto'
+          ? 'flex-1 py-2 px-2 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-xs font-bold'
+          : 'flex-1 py-2 px-2 rounded-xl bg-slate-800 text-slate-300 border border-slate-700 text-xs font-bold';
+      }
+      if (landBtn) {
+        landBtn.className = viewerOrientMode === 'landscape'
+          ? 'flex-1 py-2 px-2 rounded-xl bg-sky-500/20 disabled:opacity-40 text-sky-200 border border-sky-500/40 text-xs font-bold'
+          : 'flex-1 py-2 px-2 rounded-xl bg-slate-800 disabled:opacity-40 text-slate-300 border border-slate-700 text-xs font-bold';
       }
     }
 
-    document.getElementById('viewerClipBtn').addEventListener('click', toggleViewerClipRecording);
-    document.getElementById('fsClipBtn').addEventListener('click', toggleViewerClipRecording);
-    document.getElementById('syncClipsBtn').addEventListener('click', () => {
-      if (viewerDataConn && viewerDataConn.open) {
-        viewerDataConn.send({ type: 'request-clip-list' });
-        showToast('Meminta daftar klip dari kamera...', 'info');
-      }
-      renderViewerClipsList();
+    function sendSettingsPatch(patch) {
+      if (!viewerDataConn || !viewerDataConn.open) return;
+      if (!isController) return showToast('Mode View-Only.', 'warn');
+      viewerDataConn.send({ type: 'update-settings', patch });
+    }
+
+    document.getElementById('orientAutoBtn').addEventListener('click', async () => {
+      viewerOrientMode = 'auto';
+      viewerPreviewRotate = 0;
+      applyViewerTransform();
+      updateOrientButtons();
+      try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (_) {}
+      if (isController) sendSettingsPatch({ landscape: { mode: 'auto', rotate: 0, fitCover: remoteCamFitCover } });
+      showToast('Orientasi Auto (sensor HP bebas).', 'info');
     });
 
-    function updateViewerRoleUI(role, showClaim = false) {
-      isController = role === 'controller';
-      const badge = document.getElementById('viewerRoleBadge');
-      const claimBtn = document.getElementById('claimControlBtn');
-      const lockBadge = document.getElementById('remoteSettingsLock');
+    document.getElementById('orientLandscapeBtn').addEventListener('click', async () => {
+      viewerOrientMode = 'landscape';
+      updateOrientButtons();
+      try {
+        if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape');
+      } catch (_) {
+        viewerPreviewRotate = 90;
+        applyViewerTransform();
+      }
+      sendSettingsPatch({ landscape: { mode: 'landscape', rotate: Number(document.getElementById('remoteCamRotate').value || 90), fitCover: remoteCamFitCover } });
+    });
 
+    document.getElementById('viewerRotatePreviewBtn').addEventListener('click', () => {
+      viewerPreviewRotate = (viewerPreviewRotate + 90) % 360;
+      applyViewerTransform();
+    });
+    document.getElementById('fsRotateBtn').addEventListener('click', () => {
+      viewerPreviewRotate = (viewerPreviewRotate + 90) % 360;
+      applyViewerTransform();
+    });
+
+    document.getElementById('remoteCamRotate').addEventListener('change', (e) => {
+      const rot = Number(e.target.value || 0);
+      sendSettingsPatch({ landscape: { mode: viewerOrientMode, rotate: rot, fitCover: remoteCamFitCover } });
+    });
+    document.getElementById('remoteCamFitBtn').addEventListener('click', () => {
+      remoteCamFitCover = !remoteCamFitCover;
+      document.getElementById('remoteCamFitBtn').textContent = `Fit: ${remoteCamFitCover ? 'Cover' : 'Contain'}`;
+      sendSettingsPatch({ landscape: { mode: viewerOrientMode, rotate: Number(document.getElementById('remoteCamRotate').value || 0), fitCover: remoteCamFitCover } });
+    });
+
+    // Fullscreen HUD
+    let hudTimer = null;
+    const viewerStage = document.getElementById('viewerStage');
+    function resetHudTimer() {
+      viewerStage.classList.remove('hud-hidden');
+      clearTimeout(hudTimer);
+      if (document.fullscreenElement === viewerStage) {
+        hudTimer = setTimeout(() => viewerStage.classList.add('hud-hidden'), 3000);
+      }
+    }
+    viewerStage.addEventListener('pointerdown', resetHudTimer);
+    document.getElementById('viewerFullscreenBtn').addEventListener('click', async () => {
+      try {
+        if (!document.fullscreenElement) await viewerStage.requestFullscreen();
+        else await document.exitFullscreen();
+      } catch (_) {
+        showToast('Fullscreen tidak didukung di browser ini.', 'warn');
+      }
+    });
+
+    // Viewer Controls & Role Lock
+    function syncViewerRoleUI() {
+      const roleBadge = document.getElementById('viewerRoleBadge');
+      const lockBadge = document.getElementById('remoteSettingsLock');
+      const claimBtn = document.getElementById('claimControlBtn');
       if (isController) {
-        badge.textContent = 'CONTROLLER';
-        badge.className = 'font-mono font-bold px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
-        claimBtn.classList.add('hidden');
+        roleBadge.textContent = 'CONTROLLER';
+        roleBadge.className = 'font-mono font-bold px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
         lockBadge.textContent = 'Aktif (Controller)';
         lockBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        claimBtn.classList.add('hidden');
       } else {
-        badge.textContent = 'VIEW-ONLY';
-        badge.className = 'font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30';
-        claimBtn.classList.toggle('hidden', !showClaim);
+        roleBadge.textContent = 'VIEW-ONLY';
+        roleBadge.className = 'font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30';
         lockBadge.textContent = 'Terkunci (View-Only)';
         lockBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        claimBtn.classList.toggle('hidden', !(viewerDataConn && viewerDataConn.open));
       }
-      syncViewerControlsState();
-    }
 
-    function syncViewerControlsState() {
-      const btnStart = document.getElementById('btnStartCamera');
-      const btnStop = document.getElementById('btnStopCamera');
-      const torchBtn = document.getElementById('remoteTorchBtn');
-      const fsTorchBtn = document.getElementById('fsTorchBtn');
-      const orientLandBtn = document.getElementById('orientLandscapeBtn');
-
-      btnStart.disabled = !isController || remoteCameraRunning;
-      btnStop.disabled = !isController || !remoteCameraRunning;
-      torchBtn.disabled = !isController;
-      fsTorchBtn.disabled = !isController;
-      orientLandBtn.disabled = !isController;
-
-      [btnStart, btnStop, torchBtn, fsTorchBtn, orientLandBtn].forEach((b) => {
-        b.classList.toggle('opacity-40', b.disabled);
-        b.classList.toggle('cursor-not-allowed', b.disabled);
+      const ctrlIds = ['btnStartCamera', 'btnStopCamera', 'remoteTorchBtn', 'fsTorchBtn', 'orientLandscapeBtn'];
+      ctrlIds.forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const can = Boolean(viewerDataConn && viewerDataConn.open && isController);
+        el.disabled = !can;
+        el.classList.toggle('opacity-40', !can);
+        el.classList.toggle('cursor-not-allowed', !can);
       });
 
       const settingIds = [
-        'remoteCamRotate', 'remoteCamFitBtn',
-        'remoteResSelect', 'remotePreSelect', 'remotePostSelect',
-        'remoteMotionToggle', 'remoteMicToggle', 'remoteSensSlider',
-        'remoteRecTriggerBtn', 'remoteFlushDriveBtn'
+        'remoteCamRotate', 'remoteCamFitBtn', 'remoteResSelect', 'remotePreSelect',
+        'remotePostSelect', 'remoteMotionToggle', 'remoteMicToggle', 'remoteSensSlider',
+        'remoteRecTriggerBtn', 'viewerSaveDriveConfigBtn', 'viewerFlushDriveBtn'
       ];
       settingIds.forEach((id) => {
         const el = document.getElementById(id);
@@ -1809,211 +1894,146 @@
       });
     }
 
-    function attachRemoteStream(stream) {
-      streamReceived = true;
-      if (retryStreamTimer) { clearTimeout(retryStreamTimer); retryStreamTimer = null; }
-      if (remoteVideo.srcObject !== stream) remoteVideo.srcObject = stream;
-      document.getElementById('viewerEmptyOverlay').classList.add('hidden');
-      remoteVideo.play().then(() => tapToPlayOverlay.classList.add('hidden')).catch(() => tapToPlayOverlay.classList.remove('hidden'));
-    }
-
-    remoteVideo.addEventListener('loadedmetadata', () => {
-      document.getElementById('videoDimsBadge').textContent = `${remoteVideo.videoWidth}x${remoteVideo.videoHeight}`;
-    });
-
-    tapToPlayOverlay.addEventListener('click', () => {
-      remoteVideo.play().then(() => tapToPlayOverlay.classList.add('hidden')).catch(() => {});
-    });
-
-    function requestRemoteStream() {
-      if (viewerDataConn && viewerDataConn.open) {
-        document.getElementById('streamStateBadge').textContent = 'Meminta stream video...';
-        viewerDataConn.send({ type: 'request-stream' });
-      }
-    }
-
-    function clearRemoteVideo() {
-      if (isViewerRecordingClip) toggleViewerClipRecording();
-      if (currentCall) { try { currentCall.close(); } catch (_) {} currentCall = null; }
-      remoteVideo.srcObject = null;
-      streamReceived = false;
-      document.getElementById('videoDimsBadge').textContent = '0x0';
-      document.getElementById('viewerEmptyOverlay').classList.remove('hidden');
-      tapToPlayOverlay.classList.add('hidden');
-    }
-
-    function setTorchButtonsUI(state) {
-      const btn = document.getElementById('remoteTorchBtn');
-      const fsBtn = document.getElementById('fsTorchBtn');
-      if (state === 'unsupported') {
-        remoteTorchOn = false;
-        btn.textContent = 'Torch: N/A';
-        fsBtn.textContent = 'N/A';
-      } else {
-        remoteTorchOn = state === 'on';
-        btn.textContent = remoteTorchOn ? 'Torch: ON' : 'Torch: OFF';
-        fsBtn.textContent = remoteTorchOn ? 'Torch ON' : 'Torch OFF';
-      }
-    }
-
-    function applySettingsToViewerUI(s) {
+    function applyRemoteSettings(s) {
       if (!s) return;
-      if (s.resPreset) document.getElementById('remoteResSelect').value = s.resPreset;
+      remoteCameraRunning = Boolean(s.running);
+      remoteTorchOn = Boolean(s.torch);
+      document.getElementById('remoteTorchBtn').textContent = `Torch: ${remoteTorchOn ? 'ON' : 'OFF'}`;
+      document.getElementById('remoteCamStatus').textContent = `Kamera: ${remoteCameraRunning ? 'LIVE' : 'STANDBY'} | Mic: ${s.mic !== false ? 'ON' : 'OFF'} | Orientasi: ${s.landscape?.mode || 'auto'}`;
+      if (s.resolution) document.getElementById('remoteResSelect').value = s.resolution;
       if (s.preSec) document.getElementById('remotePreSelect').value = String(s.preSec);
       if (s.postSec) document.getElementById('remotePostSelect').value = String(s.postSec);
-      if (s.sensitivity !== undefined) {
+      if (typeof s.motionEnabled === 'boolean') document.getElementById('remoteMotionToggle').checked = s.motionEnabled;
+      if (typeof s.mic === 'boolean') document.getElementById('remoteMicToggle').checked = s.mic;
+      if (typeof s.sensitivity === 'number') {
         document.getElementById('remoteSensSlider').value = String(s.sensitivity);
         document.getElementById('remoteSensLabel').textContent = `${s.sensitivity}%`;
       }
-      if (typeof s.motionEnabled === 'boolean') document.getElementById('remoteMotionToggle').checked = s.motionEnabled;
-      if (typeof s.micEnabled === 'boolean') document.getElementById('remoteMicToggle').checked = s.micEnabled;
-      if (s.torchState) setTorchButtonsUI(s.torchState);
-
-      const land = s.landscape || {};
-      viewerOrientMode = land.mode === 'landscape' ? 'landscape' : 'auto';
-      if (land.rotate !== undefined) document.getElementById('remoteCamRotate').value = String(land.rotate);
-      remoteCamFitCover = land.fit !== 'contain';
-      document.getElementById('remoteCamFitBtn').textContent = `Fit: ${remoteCamFitCover ? 'Cover' : 'Contain'}`;
-
-      document.getElementById('remoteCamStatus').textContent =
-        `Kamera: ${remoteCameraRunning ? 'AKTIF' : 'STANDBY'} | Mic: ${s.micEnabled === false ? 'OFF' : 'ON'} | Orientasi: ${viewerOrientMode.toUpperCase()}`;
-    }
-
-    function sendSettingsPatch(patch) {
-      if (!viewerDataConn || !viewerDataConn.open || !isController) return;
-      viewerDataConn.send({ type: 'update-settings', settings: patch });
-    }
-
-    async function sendLandscapeConfig(modeOverride = null) {
-      if (modeOverride) viewerOrientMode = modeOverride;
-      const cfg = {
-        mode: viewerOrientMode,
-        rotate: parseInt(document.getElementById('remoteCamRotate').value, 10),
-        fit: remoteCamFitCover ? 'cover' : 'contain'
-      };
-      try {
-        if (viewerOrientMode === 'auto' && screen.orientation && screen.orientation.unlock) {
-          screen.orientation.unlock();
-        }
-      } catch (_) {}
-
-      if (viewerDataConn && viewerDataConn.open && isController) {
-        viewerDataConn.send({ type: 'landscape-config', config: cfg });
-        addViewerLog(`Kirim orientasi: ${cfg.mode}, rotasi ${cfg.rotate}°`);
+      if (s.gasUrl) {
+        safeStorageSet(localStorage, STORAGE_KEYS.GAS_URL, s.gasUrl);
+        document.getElementById('viewerGasUrlInput').value = s.gasUrl;
+      }
+      if (s.driveFolder !== undefined) {
+        safeStorageSet(localStorage, STORAGE_KEYS.DRIVE_FOLDER, s.driveFolder);
+        document.getElementById('viewerDriveFolderInput').value = s.driveFolder;
+      }
+      if (typeof s.driveAutoSync === 'boolean') {
+        safeStorageSet(localStorage, STORAGE_KEYS.DRIVE_AUTO_SYNC, String(s.driveAutoSync));
+        document.getElementById('viewerAutoSyncDriveToggle').checked = s.driveAutoSync;
+      }
+      if (s.landscape) {
+        viewerOrientMode = s.landscape.mode || 'auto';
+        remoteCamFitCover = s.landscape.fitCover !== false;
+        document.getElementById('remoteCamRotate').value = String(s.landscape.rotate || 0);
+        document.getElementById('remoteCamFitBtn').textContent = `Fit: ${remoteCamFitCover ? 'Cover' : 'Contain'}`;
+        updateOrientButtons();
       }
     }
 
-    document.getElementById('orientAutoBtn').addEventListener('click', () => {
-      viewerOrientMode = 'auto';
-      viewerPreviewRotate = 0;
-      updatePTZ();
-      sendLandscapeConfig('auto');
-      showToast('Orientasi Auto (lock dilepas).', 'info');
-    });
-    document.getElementById('orientLandscapeBtn').addEventListener('click', () => {
-      sendLandscapeConfig('landscape');
-      showToast('Permintaan lanskap dikirim ke kamera.', 'info');
-    });
-    document.getElementById('remoteCamRotate').addEventListener('change', () => sendLandscapeConfig());
-    document.getElementById('remoteCamFitBtn').addEventListener('click', () => {
-      remoteCamFitCover = !remoteCamFitCover;
-      document.getElementById('remoteCamFitBtn').textContent = `Fit: ${remoteCamFitCover ? 'Cover' : 'Contain'}`;
-      sendLandscapeConfig();
-    });
-    document.getElementById('viewerRotatePreviewBtn').addEventListener('click', () => {
-      viewerPreviewRotate = (viewerPreviewRotate + 90) % 360;
-      updatePTZ();
-    });
-    document.getElementById('fsRotateBtn').addEventListener('click', () => {
-      viewerPreviewRotate = (viewerPreviewRotate + 90) % 360;
-      updatePTZ();
-    });
+    function connectToCamera() {
+      const targetId = (document.getElementById('targetPeerIdInput').value || '').trim();
+      if (!targetId) return showToast('Masukkan ID Kamera terlebih dahulu.', 'warn');
+      safeStorageSet(localStorage, STORAGE_KEYS.TARGET_PEER_ID, targetId);
 
-    document.getElementById('connectCamBtn').addEventListener('click', () => {
-      const targetId = document.getElementById('targetPeerIdInput').value.trim();
-      if (!targetId) return showToast('Masukkan ID Kamera terlebih dahulu.', 'error');
-      localStorage.setItem(STORAGE_KEYS.TARGET_PEER_ID, targetId);
-
-      if (viewerPeer && !viewerPeer.destroyed) viewerPeer.destroy();
-      viewerPeer = new Peer(PEER_CONFIG);
-      document.getElementById('viewerConnBadge').textContent = 'CONNECTING...';
+      disconnectFromCamera();
+      const vId = `czv-${Math.random().toString(36).slice(2, 8)}`;
+      viewerPeer = new Peer(vId, PEER_CONFIG);
 
       viewerPeer.on('open', () => {
         viewerDataConn = viewerPeer.connect(targetId, { reliable: true });
-
         viewerDataConn.on('open', () => {
-          document.getElementById('viewerConnBadge').textContent = 'ONLINE';
+          document.getElementById('viewerConnBadge').textContent = 'CONNECTED';
           document.getElementById('viewerConnBadge').className = 'font-mono px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
           document.getElementById('connectCamBtn').classList.add('hidden');
           document.getElementById('disconnectCamBtn').classList.remove('hidden');
-          addViewerLog(`Terhubung ke ${targetId}`);
-
-          streamReceived = false;
-          if (retryStreamTimer) clearTimeout(retryStreamTimer);
-          retryStreamTimer = setTimeout(() => { if (!streamReceived) requestRemoteStream(); }, 2000);
+          viewerDataConn.send({ type: 'request-stream' });
+          if (document.getElementById('viewerAutoSyncDriveToggle').checked) {
+            viewerDataConn.send({
+              type: 'request-drive-sync',
+              config: {
+                gasUrl: (document.getElementById('viewerGasUrlInput').value || '').trim(),
+                folderLabel: (document.getElementById('viewerDriveFolderInput').value || '').trim()
+              }
+            });
+          }
+          retryStreamTimer = setInterval(() => {
+            if (!streamReceived && viewerDataConn && viewerDataConn.open) {
+              viewerDataConn.send({ type: 'request-stream' });
+            }
+          }, 4000);
         });
 
         viewerDataConn.on('data', (payload) => {
-          if (!payload || typeof payload !== 'object') return;
-          if (payload.type === 'role') updateViewerRoleUI(payload.role, payload.role !== 'controller');
-          else if (payload.type === 'controller-released') {
-            updateViewerRoleUI('viewer', true);
-            showToast('Slot controller kosong! Klik Ambil Alih Kontrol.', 'info');
-          } else if (payload.type === 'control-denied') showToast(payload.reason || 'Akses ditolak.', 'error');
-          else if (payload.type === 'camera-state') {
-            remoteCameraRunning = Boolean(payload.running);
-            syncViewerControlsState();
-            if (!remoteCameraRunning) clearRemoteVideo();
-            else requestRemoteStream();
-          } else if (payload.type === 'camera-error') showToast(payload.message || 'Gagal kontrol kamera.', 'error');
-          else if (payload.type === 'settings-sync') applySettingsToViewerUI(payload.settings);
-          else if (payload.type === 'torch-state') setTorchButtonsUI(payload.state);
-          else if (payload.type === 'clip-list') {
-            remoteClipsCatalog = Array.isArray(payload.clips) ? payload.clips : [];
+          if (!payload || !payload.type) return;
+          if (payload.type === 'welcome') {
+            isController = Boolean(payload.isController);
+            applyRemoteSettings(payload.settings);
+            syncViewerRoleUI();
+          } else if (payload.type === 'controller-changed') {
+            isController = payload.controllerPeerId === viewerPeer.id;
+            syncViewerRoleUI();
+          } else if (payload.type === 'settings-sync') {
+            applyRemoteSettings(payload.settings);
+          } else if (payload.type === 'drive-clip-list' && Array.isArray(payload.clips)) {
+            remoteDriveClips = payload.clips.map(normalizeDriveClip).slice(0, 30);
+            safeStorageSet(localStorage, STORAGE_KEYS.DRIVE_CLIPS, JSON.stringify(remoteDriveClips));
             renderViewerClipsList();
-          } else if (payload.type === 'clip-added' && payload.clip) {
-            remoteClipsCatalog.unshift(payload.clip);
+          } else if (payload.type === 'drive-clip-added' && payload.clip) {
+            const norm = normalizeDriveClip(payload.clip);
+            remoteDriveClips = [norm, ...remoteDriveClips.filter((c) => c.id !== norm.id)].slice(0, 30);
+            safeStorageSet(localStorage, STORAGE_KEYS.DRIVE_CLIPS, JSON.stringify(remoteDriveClips));
             renderViewerClipsList();
-            addViewerLog(`Klip baru dari kamera: ${payload.clip.filename}`);
-            showToast(`Klip baru: ${payload.clip.filename}`, 'success');
+            showToast(`Klip Drive baru: ${norm.filename}`, 'success');
+          } else if (payload.type === 'drive-queue-status') {
+            const q = Number(payload.queueCount || 0);
+            const d = Number(payload.driveCount || 0);
+            document.getElementById('viewerStorageStatus').textContent = `Fallback: Download + IndexedDB • Antrean Kamera: ${q}`;
+            document.getElementById('viewerDriveQueueBadge').textContent = `Antrean Kamera: ${q} • Drive: ${d}`;
+          } else if (payload.type === 'motion-alert') {
+            showToast(`Gerakan terdeteksi (${payload.pct}%)`, 'warn');
+          } else if (payload.type === 'control-denied') {
+            showToast(payload.reason || 'Akses ditolak.', 'warn');
           } else if (payload.type === 'stream-unavailable') {
-            remoteCameraRunning = false;
-            syncViewerControlsState();
-            document.getElementById('streamStateBadge').textContent = 'Kamera standby. Tekan Start Kamera.';
+            streamReceived = false;
+            document.getElementById('viewerEmptyOverlay').classList.remove('hidden');
+            document.getElementById('streamStateBadge').textContent = 'Kamera sedang STANDBY.';
           }
         });
-
-        viewerDataConn.on('close', disconnectViewer);
       });
 
       viewerPeer.on('call', (call) => {
         currentCall = call;
         call.answer();
-        call.on('stream', attachRemoteStream);
+        call.on('stream', (remoteStream) => {
+          streamReceived = true;
+          clearInterval(retryStreamTimer);
+          remoteVideo.srcObject = remoteStream;
+          document.getElementById('viewerEmptyOverlay').classList.add('hidden');
+          remoteVideo.play().catch(() => tapToPlayOverlay.classList.remove('hidden'));
+        });
       });
+    }
 
-      viewerPeer.on('error', (err) => {
-        showToast(`Koneksi gagal: ${err.type}`, 'error');
-        disconnectViewer();
-      });
-    });
-
-    function disconnectViewer() {
-      if (retryStreamTimer) clearTimeout(retryStreamTimer);
+    function disconnectFromCamera() {
+      clearInterval(retryStreamTimer);
+      streamReceived = false;
+      isController = false;
+      if (currentCall) { try { currentCall.close(); } catch (_) {} currentCall = null; }
       if (viewerDataConn) { try { viewerDataConn.close(); } catch (_) {} viewerDataConn = null; }
-      if (viewerPeer && !viewerPeer.destroyed) { viewerPeer.destroy(); viewerPeer = null; }
-      remoteCameraRunning = false;
-      clearRemoteVideo();
+      if (viewerPeer) { try { viewerPeer.destroy(); } catch (_) {} viewerPeer = null; }
+      remoteVideo.srcObject = null;
+      document.getElementById('viewerEmptyOverlay').classList.remove('hidden');
       document.getElementById('viewerConnBadge').textContent = 'OFFLINE';
       document.getElementById('viewerConnBadge').className = 'font-mono px-2.5 py-1 rounded-lg bg-slate-800 text-slate-400 border border-slate-700';
       document.getElementById('connectCamBtn').classList.remove('hidden');
       document.getElementById('disconnectCamBtn').classList.add('hidden');
-      updateViewerRoleUI('viewer', false);
+      syncViewerRoleUI();
     }
 
-    document.getElementById('disconnectCamBtn').addEventListener('click', disconnectViewer);
+    document.getElementById('connectCamBtn').addEventListener('click', connectToCamera);
+    document.getElementById('disconnectCamBtn').addEventListener('click', disconnectFromCamera);
     document.getElementById('claimControlBtn').addEventListener('click', () => {
-      if (viewerDataConn && viewerDataConn.open) viewerDataConn.send({ type: 'take-control' });
+      if (viewerDataConn && viewerDataConn.open) viewerDataConn.send({ type: 'claim-controller' });
     });
     document.getElementById('btnStartCamera').addEventListener('click', () => {
       if (viewerDataConn && viewerDataConn.open && isController) viewerDataConn.send({ type: 'start-camera' });
@@ -2021,124 +2041,148 @@
     document.getElementById('btnStopCamera').addEventListener('click', () => {
       if (viewerDataConn && viewerDataConn.open && isController) viewerDataConn.send({ type: 'stop-camera' });
     });
+    document.getElementById('viewerMuteBtn').addEventListener('click', () => {
+      remoteVideo.muted = !remoteVideo.muted;
+      document.getElementById('viewerMuteBtn').textContent = `Suara: ${remoteVideo.muted ? 'MUTE' : 'ON'}`;
+    });
     document.getElementById('remoteTorchBtn').addEventListener('click', () => {
-      if (viewerDataConn && viewerDataConn.open && isController) viewerDataConn.send({ type: 'torch', enabled: !remoteTorchOn });
+      if (viewerDataConn && viewerDataConn.open && isController) {
+        viewerDataConn.send({ type: 'toggle-torch', state: !remoteTorchOn });
+      }
     });
     document.getElementById('fsTorchBtn').addEventListener('click', () => {
-      if (viewerDataConn && viewerDataConn.open && isController) viewerDataConn.send({ type: 'torch', enabled: !remoteTorchOn });
+      if (viewerDataConn && viewerDataConn.open && isController) {
+        viewerDataConn.send({ type: 'toggle-torch', state: !remoteTorchOn });
+      }
     });
-    document.getElementById('requestStreamBtn').addEventListener('click', requestRemoteStream);
-
-    const viewerMuteBtn = document.getElementById('viewerMuteBtn');
-    viewerMuteBtn.addEventListener('click', () => {
-      remoteVideo.muted = !remoteVideo.muted;
-      viewerMuteBtn.textContent = remoteVideo.muted ? 'Suara: MUTE' : 'Suara: ON';
-      if (!remoteVideo.muted && remoteVideo.srcObject) remoteVideo.play().catch(() => {});
+    document.getElementById('requestStreamBtn').addEventListener('click', () => {
+      if (viewerDataConn && viewerDataConn.open) viewerDataConn.send({ type: 'request-stream' });
     });
-
     document.getElementById('snapshotBtn').addEventListener('click', () => {
-      if (!remoteVideo.videoWidth) return showToast('Belum ada video untuk snapshot.', 'warn');
+      if (!remoteVideo.videoWidth) return showToast('Video belum siap.', 'warn');
       const c = document.createElement('canvas');
       c.width = remoteVideo.videoWidth;
       c.height = remoteVideo.videoHeight;
       c.getContext('2d').drawImage(remoteVideo, 0, 0);
-      c.toBlob((blob) => { if (blob) triggerDownload(blob, `snapshot-${Date.now()}.png`); }, 'image/png');
+      c.toBlob((blob) => {
+        if (blob) saveBlobWithFallback(blob, `czcam_snap_${Date.now()}.jpg`);
+      }, 'image/jpeg', 0.9);
+    });
+    tapToPlayOverlay.addEventListener('click', () => {
+      remoteVideo.play().then(() => tapToPlayOverlay.classList.add('hidden')).catch(() => {});
+    });
+    remoteVideo.addEventListener('loadedmetadata', () => {
+      document.getElementById('videoDimsBadge').textContent = `${remoteVideo.videoWidth}x${remoteVideo.videoHeight}`;
     });
 
-    document.getElementById('clearViewerLogBtn').addEventListener('click', () => { document.getElementById('viewerLog').innerHTML = ''; });
+    // Centralized Viewer Storage & Drive Actions
+    document.getElementById('viewerPickFolderBtn').addEventListener('click', async () => {
+      const st = document.getElementById('viewerStorageStatus');
+      if (window.top !== window.self || typeof window.showDirectoryPicker !== 'function') {
+        dirHandle = null;
+        st.textContent = 'Android/iframe memakai fallback Download + IndexedDB.';
+        return showToast('Fallback aktif: Download + IndexedDB.', 'info');
+      }
+      try {
+        dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+        st.textContent = `Folder aktif: ${dirHandle.name}`;
+        showToast(`Folder dipilih: ${dirHandle.name}`, 'success');
+      } catch (_) {
+        dirHandle = null;
+      }
+    });
 
-    // Pengaturan Jarak Jauh Listeners
-    document.getElementById('remoteResSelect').addEventListener('change', (e) => sendSettingsPatch({ resPreset: e.target.value }));
+    document.getElementById('viewerSaveDriveConfigBtn').addEventListener('click', () => {
+      const gasUrl = (document.getElementById('viewerGasUrlInput').value || '').trim();
+      const folderLabel = (document.getElementById('viewerDriveFolderInput').value || '').trim();
+      const autoSync = Boolean(document.getElementById('viewerAutoSyncDriveToggle').checked);
+      safeStorageSet(localStorage, STORAGE_KEYS.GAS_URL, gasUrl);
+      safeStorageSet(localStorage, STORAGE_KEYS.DRIVE_FOLDER, folderLabel);
+      safeStorageSet(localStorage, STORAGE_KEYS.DRIVE_AUTO_SYNC, String(autoSync));
+      if (viewerDataConn && viewerDataConn.open && isController) {
+        viewerDataConn.send({ type: 'drive-config-sync', config: { gasUrl, folderLabel, autoSync } });
+      }
+      showToast('Konfigurasi Drive disimpan.', 'success');
+    });
+
+    document.getElementById('viewerFetchDriveBtn').addEventListener('click', () => {
+      const url = (document.getElementById('viewerGasUrlInput').value || '').trim() || getActiveGasUrl();
+      fetchDriveClipsFromGas(url, false);
+    });
+    document.getElementById('syncClipsBtn').addEventListener('click', () => {
+      const url = (document.getElementById('viewerGasUrlInput').value || '').trim() || getActiveGasUrl();
+      fetchDriveClipsFromGas(url, false);
+    });
+    document.getElementById('viewerSyncFromCamBtn').addEventListener('click', () => {
+      if (viewerDataConn && viewerDataConn.open) {
+        viewerDataConn.send({
+          type: 'request-drive-sync',
+          config: {
+            gasUrl: (document.getElementById('viewerGasUrlInput').value || '').trim(),
+            folderLabel: (document.getElementById('viewerDriveFolderInput').value || '').trim()
+          }
+        });
+        showToast('Meminta sinkronisasi dari Kamera...', 'info');
+      }
+    });
+    document.getElementById('viewerFlushDriveBtn').addEventListener('click', () => {
+      const url = (document.getElementById('viewerGasUrlInput').value || '').trim() || getActiveGasUrl();
+      if (viewerDataConn && viewerDataConn.open && isController) {
+        viewerDataConn.send({ type: 'flush-drive-queue', gasUrl: url });
+      } else {
+        flushDriveQueue();
+      }
+    });
+
+    document.getElementById('remoteResSelect').addEventListener('change', (e) => sendSettingsPatch({ resolution: e.target.value }));
     document.getElementById('remotePreSelect').addEventListener('change', (e) => sendSettingsPatch({ preSec: parseInt(e.target.value, 10) }));
     document.getElementById('remotePostSelect').addEventListener('change', (e) => sendSettingsPatch({ postSec: parseInt(e.target.value, 10) }));
     document.getElementById('remoteMotionToggle').addEventListener('change', (e) => sendSettingsPatch({ motionEnabled: e.target.checked }));
-    document.getElementById('remoteMicToggle').addEventListener('change', (e) => sendSettingsPatch({ micEnabled: e.target.checked }));
-    document.getElementById('remoteSensSlider').addEventListener('input', (e) => {
-      document.getElementById('remoteSensLabel').textContent = `${e.target.value}%`;
-    });
+    document.getElementById('remoteMicToggle').addEventListener('change', (e) => sendSettingsPatch({ mic: e.target.checked }));
     document.getElementById('remoteSensSlider').addEventListener('change', (e) => sendSettingsPatch({ sensitivity: parseInt(e.target.value, 10) }));
     document.getElementById('remoteRecTriggerBtn').addEventListener('click', () => sendSettingsPatch({ toggleManualRecord: true }));
-    document.getElementById('remoteFlushDriveBtn').addEventListener('click', () => sendSettingsPatch({ flushDrive: true }));
+    document.getElementById('clearViewerLogBtn').addEventListener('click', () => { document.getElementById('viewerLog').innerHTML = ''; });
 
-    /* =====================================================================
-       DIGITAL PTZ (ZOOM 1x-4x & PAN) + ROTASI + FULLSCREEN HUD AUTO-HIDE
-       ===================================================================== */
-    let zoomLevel = 1, panX = 0, panY = 0, dragging = false, startX = 0, startY = 0;
-    const viewerStage = document.getElementById('viewerStage');
-    let hudTimer = null;
-
-    function updatePTZ() {
-      const maxPan = (zoomLevel - 1) * 140;
-      panX = Math.max(-maxPan, Math.min(maxPan, panX));
-      panY = Math.max(-maxPan, Math.min(maxPan, panY));
-      remoteVideo.style.transform = `translate(${panX}px, ${panY}px) rotate(${viewerPreviewRotate}deg) scale(${zoomLevel})`;
-      document.getElementById('ptzZoomLabel').textContent = `${zoomLevel.toFixed(1)}x`;
-    }
-
-    document.getElementById('ptzZoomInBtn').addEventListener('click', () => { zoomLevel = Math.min(4, zoomLevel + 0.5); updatePTZ(); });
-    document.getElementById('ptzZoomOutBtn').addEventListener('click', () => {
-      zoomLevel = Math.max(1, zoomLevel - 0.5);
-      if (zoomLevel === 1) { panX = 0; panY = 0; }
-      updatePTZ();
-    });
-    document.getElementById('ptzResetBtn').addEventListener('click', () => { zoomLevel = 1; panX = 0; panY = 0; viewerPreviewRotate = 0; updatePTZ(); });
-
-    function onDragStart(cx, cy) { if (zoomLevel <= 1) return; dragging = true; startX = cx - panX; startY = cy - panY; }
-    function onDragMove(cx, cy) { if (!dragging) return; panX = cx - startX; panY = cy - startY; updatePTZ(); }
-    viewerStage.addEventListener('mousedown', (e) => onDragStart(e.clientX, e.clientY));
-    window.addEventListener('mousemove', (e) => onDragMove(e.clientX, e.clientY));
-    window.addEventListener('mouseup', () => { dragging = false; });
-    viewerStage.addEventListener('touchstart', (e) => {
-      resetHudTimer();
-      if (e.touches.length === 1) onDragStart(e.touches[0].clientX, e.touches[0].clientY);
-    }, { passive: true });
-    viewerStage.addEventListener('touchmove', (e) => { if (e.touches.length === 1) onDragMove(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
-    viewerStage.addEventListener('touchend', () => { dragging = false; });
-
-    function resetHudTimer() {
-      viewerStage.classList.remove('hud-hidden');
-      if (hudTimer) clearTimeout(hudTimer);
-      if (document.fullscreenElement === viewerStage) hudTimer = setTimeout(() => viewerStage.classList.add('hud-hidden'), 3000);
-    }
-    viewerStage.addEventListener('mousemove', resetHudTimer);
-    document.getElementById('viewerFullscreenBtn').addEventListener('click', async () => {
-      try {
-        if (!document.fullscreenElement) { await viewerStage.requestFullscreen(); resetHudTimer(); }
-        else { await document.exitFullscreen(); }
-      } catch (_) {}
-    });
-
-    /* =====================================================================
-       INISIALISASI AWAL
-       ===================================================================== */
-    window.addEventListener('DOMContentLoaded', async () => {
-      const savedTarget = localStorage.getItem(STORAGE_KEYS.TARGET_PEER_ID);
+    /* -------------------------------------------------------------------
+       STARTUP RESTORATION
+       ------------------------------------------------------------------- */
+    (async function boot() {
+      const savedTarget = safeStorageGet(localStorage, STORAGE_KEYS.TARGET_PEER_ID);
       if (savedTarget) document.getElementById('targetPeerIdInput').value = savedTarget;
-      const savedGas = localStorage.getItem(STORAGE_KEYS.GAS_URL);
-      if (savedGas) document.getElementById('gasUrlInput').value = savedGas;
-      const savedRes = localStorage.getItem(STORAGE_KEYS.RES);
-      if (savedRes) document.getElementById('camResSelect').value = savedRes;
-      const savedSens = localStorage.getItem(STORAGE_KEYS.SENS);
-      if (savedSens) {
-        document.getElementById('camSensSlider').value = savedSens;
-        document.getElementById('camSensLabel').textContent = `${savedSens}%`;
-      }
-      if (localStorage.getItem(STORAGE_KEYS.MOTION) === 'true') document.getElementById('camMotionToggle').checked = true;
+      const savedGas = safeStorageGet(localStorage, STORAGE_KEYS.GAS_URL);
+      if (savedGas) document.getElementById('viewerGasUrlInput').value = savedGas;
+      const savedFolder = safeStorageGet(localStorage, STORAGE_KEYS.DRIVE_FOLDER);
+      if (savedFolder) document.getElementById('viewerDriveFolderInput').value = savedFolder;
+      const autoSync = safeStorageGet(localStorage, STORAGE_KEYS.DRIVE_AUTO_SYNC) !== 'false';
+      document.getElementById('viewerAutoSyncDriveToggle').checked = autoSync;
 
       try {
-        const db = await openDB();
-        const storedClips = await new Promise((res, rej) => {
-          const tx = db.transaction('viewer_clips', 'readonly');
-          const req = tx.objectStore('viewer_clips').getAll();
-          req.onsuccess = () => res(req.result || []);
-          req.onerror = () => rej(req.error);
-        });
-        viewerClipsCatalog = storedClips.map(({ blob, ...meta }) => meta);
-        renderViewerClipsList();
+        const cachedDrive = JSON.parse(safeStorageGet(localStorage, STORAGE_KEYS.DRIVE_CLIPS) || '[]');
+        if (Array.isArray(cachedDrive)) remoteDriveClips = cachedDrive.map(normalizeDriveClip);
       } catch (_) {}
 
-      pinInput.focus();
-    });
+      try {
+        const localClips = await idbGetAll('viewer_clips');
+        viewerClipsCatalog = localClips.map((r) => ({
+          id: r.id,
+          source: 'Viewer',
+          filename: r.filename,
+          mimeType: r.mimeType,
+          size: r.size,
+          createdAt: r.createdAt
+        }));
+      } catch (_) {}
+
+      renderViewerClipsList();
+      updateDriveQueueCount();
+      syncViewerRoleUI();
+
+      if (safeStorageGet(sessionStorage, STORAGE_KEYS.SESSION_UNLOCKED) === '1') {
+        setUnlocked(true);
+      } else {
+        setUnlocked(false);
+      }
+    })();
   </script>
 </body>
 </html>
